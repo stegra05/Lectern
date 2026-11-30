@@ -102,8 +102,8 @@ interface Item {
 }
 
 type Vocabulary = Map<string, { name: string; lecture: number }>
-type NextId = (lecture: OpenLecture, concept: Concept, role: Role) => string
 type BuiltLecture = Extract<Event, { type: 'built' }>['lectures'][number]
+type Runner = { model: AskModel; decide: Decide; writer: Writer }
 
 const each = <T, R>(items: T[], work: (item: T) => Promise<R>) => Promise.all(items.map(work))
 const begin = <T>(work: Promise<T>) => {
@@ -160,7 +160,7 @@ async function survey(ports: Ports, command: BuildCommand | EstimateCommand) {
 
   const read = (await readJson<ExamsFile>(store, paths.examsFile(course)))?.papers ?? []
   const paperNames = (await store.list(paths.exams(course)))
-    .filter((name) => /\.pdf$/i.test(name) && !read.some((p) => p.file === name))
+    .filter((n) => /\.pdf$/i.test(n) && !read.some((p) => p.file === n))
     .sort()
   const papers: { name: string; pages: string[][] }[] = []
   for (const name of paperNames) {
@@ -211,15 +211,11 @@ export async function build(
   const startedAt = now()
   const phaseMs = { read: 0, map: 0, write: 0, check: 0 }
   const steps: Partial<Record<Step, StepTime>> = {}
-  const timed = async <T>(name: Phase, work: () => Promise<T>) => {
+  const phase = async <T>(name: Phase, total: number, work: () => Promise<T>) => {
+    emit({ type: 'phase', phase: name, status: 'started', total })
     const start = now()
     const result = await work()
     phaseMs[name] += now() - start
-    return result
-  }
-  const phase = async <T>(name: Phase, total: number, work: () => Promise<T>) => {
-    emit({ type: 'phase', phase: name, status: 'started', total })
-    const result = await timed(name, work)
     emit({ type: 'phase', phase: name, status: 'done', total })
     return result
   }
@@ -256,7 +252,6 @@ export async function build(
   phaseMs.read = now() - readStart
   emit({ type: 'phase', phase: 'read', status: 'done', total: read.length })
 
-  type Runner = { model: AskModel; decide: Decide; writer: Writer }
   const root: Runner = {
     model: baseModel,
     decide: baseDecide,
@@ -346,7 +341,7 @@ export async function build(
   }
 
   const counters = new Map<string, number>()
-  const nextId: NextId = (lecture, concept, role) => {
+  const nextId = (lecture: OpenLecture, concept: Concept, role: Role) => {
     const key = `${lecture.number}/${concept.id}/${role}`
     const n = (counters.get(key) ?? 0) + 1
     counters.set(key, n)
@@ -448,9 +443,7 @@ export async function build(
               await Promise.all([
                 step(r, 'kinds', async (r) => {
                   const kinds = await kindsOf(r, source, facts)
-                  facts.forEach((f, idx) => {
-                    f.kind = chosen(kinds[idx], FACT_KINDS, 'definition')
-                  })
+                  facts.forEach((f, idx) => (f.kind = chosen(kinds[idx], FACT_KINDS, 'definition')))
                 }),
                 step(r, 'worth', (r) =>
                   each(
@@ -502,8 +495,7 @@ export async function build(
         const added = new Map<OpenLecture, Fact[]>()
         for (const { family, lecture, answer } of answered) {
           if (answer.answer.trim() === '') continue
-          const fact = examFact(lecture, family, answer)
-          added.set(lecture, [...(added.get(lecture) ?? []), fact])
+          added.set(lecture, [...(added.get(lecture) ?? []), examFact(lecture, family, answer)])
         }
         await each([...added], async ([lecture, facts]) => {
           const kinds = await kindsOf(r, lecture, facts)
@@ -642,9 +634,8 @@ export async function build(
                 slideText: (s) => text[s - 1]?.join('\n'),
                 seenAsImage: (s) => item.lecture.images.some((img) => img.slide === s),
               })
-              if (item.problems.length === 0) {
+              if (item.problems.length === 0)
                 item.problems = [...leansOnSlides(draftOf(item)), ...saysNothing(draftOf(item))]
-              }
               if (item.problems.length > 0) {
                 failing.push(item)
                 continue
@@ -830,12 +821,10 @@ function account(
     out.push({ lecture: lecture.number, kind, text })
   const names = (concepts: Concept[]) => concepts.map((c) => `"${c.name}"`).join(', ')
   const byReason = new Map<string, number[]>()
-  for (const { slide, reason } of lecture.leftOut) {
+  for (const { slide, reason } of lecture.leftOut)
     byReason.set(reason, [...(byReason.get(reason) ?? []), slide])
-  }
-  for (const [reason, slides] of byReason) {
+  for (const [reason, slides] of byReason)
     add('left-out', `No cards for ${slideRange(slides)} in ${name}: ${reason.toLowerCase()}.`)
-  }
   if (lecture.beyondGoal.length > 0) {
     add(
       'beyond-goal',
@@ -852,12 +841,11 @@ function account(
   const bare = concepts.filter((c) => !withCards.has(c) && !lecture.beyondGoal.includes(c))
   if (bare.length > 0)
     add('no-card', `No card in ${name} for ${names(bare)}: no card passed the checks.`)
-  if (dropped > 0) {
+  if (dropped > 0)
     add(
       'dropped',
       `${dropped === 1 ? '1 card' : `${dropped} cards`} dropped in ${name}. The reasons are listed with the lecture.`,
     )
-  }
   return out
 }
 

@@ -46,9 +46,8 @@ function freeDeck(decks: string[], course: string): string {
   const taken = new Set(decks.map((d) => d.toLowerCase()))
   const name = deckPart(course)
   let deck = name
-  for (let n = 1; taken.has(deck.toLowerCase()); n++) {
+  for (let n = 1; taken.has(deck.toLowerCase()); n++)
     deck = n === 1 ? `${name} (Lectern)` : `${name} (Lectern ${n})`
-  }
   return deck
 }
 
@@ -75,9 +74,9 @@ export async function updateSent({ store, anki }: Ports, course: string, card: C
   const delivery = await readDelivery(store, course)
   const note = delivery.notes[card.id]
   if (note === undefined) return
-  if ((await anki.existingNotes([note])).length > 0) {
+  if ((await anki.existingNotes([note])).length > 0)
     await anki.updateNote(note, fieldsForAnki(course, card))
-  } else {
+  else {
     delete delivery.notes[card.id]
     await writeJson(store, paths.anki(course), delivery)
   }
@@ -199,8 +198,10 @@ export async function send(
       const deck = `${delivery.deck}::${two(lecture.number)} ${deckPart(lecture.title)}`
       await anki.createDeck(deck)
       const slides = [...new Set(cards.map((c) => c.slide))].sort((a, b) => a - b)
-      const pdfBytes = await store.readBytes(`${paths.slides(course)}/${lecture.file}`)
-      for (const image of await pdf.renderSlides(pdfBytes, slides)) {
+      for (const image of await pdf.renderSlides(
+        await store.readBytes(`${paths.slides(course)}/${lecture.file}`),
+        slides,
+      )) {
         await anki.storeMedia(
           `lectern-${tagged(course)}-l${two(lecture.number)}-s${two(image.slide)}.png`,
           image.png,

@@ -36,12 +36,11 @@ async function open({ store }: Ports, { course, lecture }: Place) {
   const file = await readJson<CourseFile>(store, paths.course(course))
   const entry = file?.lectures.find((l) => l.number === lecture)
   const tree = entry && (await readJson<Lecture>(store, paths.lecture(course, lecture)))
-  if (!entry || !tree) {
+  if (!entry || !tree)
     throw new EngineError(
       `The course has no lecture ${lecture} with cards.`,
       'Open a lecture from the course.',
     )
-  }
   return { entry, tree, cards: await readCards(store, course, lecture) }
 }
 
@@ -54,9 +53,8 @@ function find(cards: Card[], id: string): number {
 
 function conceptOf(tree: Lecture, id: string): Concept {
   const concept = tree.topics.flatMap((t) => t.concepts).find((c) => c.id === id)
-  if (!concept) {
+  if (!concept)
     throw new EngineError('This concept is no longer in the lecture.', 'Open the lecture again.')
-  }
   return concept
 }
 
@@ -65,13 +63,12 @@ export async function slots(
   command: Place & { card?: string | undefined; role?: (typeof OWN_ROLES)[number] | undefined },
   emit: Emit,
 ): Promise<void> {
-  if (command.card === undefined) {
+  if (command.card === undefined)
     return emit({
       type: 'slots',
       slots: blankSlots(command.role ?? 'definition'),
       limits: FORM_LIMITS,
     })
-  }
   const { cards } = await open(ports, command)
   const card = cards[find(cards, command.card)]!
   emit({ type: 'slots', card: card.id, slots: card.slots, limits: FORM_LIMITS })
@@ -95,12 +92,11 @@ async function build(
     slideText: (s) => text[s - 1]?.join('\n'),
     seenAsImage: () => true,
   })
-  if (refused.length > 0) {
+  if (refused.length > 0)
     return refused.map((p) => ({
       field: 'card' as const,
       message: `${p.charAt(0).toUpperCase()}${p.slice(1)}.`,
     }))
-  }
   const built = toCard(filled, {
     id: card.id,
     lecture: { number: tree.number, title: tree.title },
@@ -120,9 +116,8 @@ export async function edit(
   const { entry, tree, cards } = await open(ports, command)
   const at = find(cards, command.card)
   const old = cards[at]!
-  if (command.slots.role !== old.slots.role) {
+  if (command.slots.role !== old.slots.role)
     throw new EngineError('A card keeps its kind.', 'Remove the card and write a new one.')
-  }
   const card = await build(
     ports,
     command,

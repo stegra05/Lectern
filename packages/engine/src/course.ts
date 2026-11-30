@@ -13,7 +13,6 @@ export interface ExamFact {
   papers: number
   fromSlides: boolean
 }
-
 export interface Fact {
   text: string
   slide: number
@@ -22,7 +21,6 @@ export interface Fact {
   worth?: number
   exam?: ExamFact
 }
-
 export interface Concept {
   id: string
   name: string
@@ -30,24 +28,20 @@ export interface Concept {
   since?: number
   facts: Fact[]
 }
-
 export interface Topic {
   name: string
   concepts: Concept[]
 }
-
 export interface LeftOut {
   slide: number
   reason: string
 }
-
 export interface Dropped {
   concept: string
   role: string
   front: string
   problems: string[]
 }
-
 export interface Lecture {
   number: number
   title: string
@@ -57,27 +51,23 @@ export interface Lecture {
   leftOut: LeftOut[]
   dropped: Dropped[]
 }
-
 export interface CourseFile {
   format: 1
   name: string
   goal: Goal
   lectures: { number: number; title: string; file: string; sha256: string; slides: number }[]
 }
-
 export interface Decision {
   lecture: number | null
   kind: 'goal' | 'exams' | 'left-out' | 'beyond-goal' | 'recurring' | 'no-card' | 'dropped'
   text: string
 }
-
 export interface StepTime {
   ms: number
   calls: number
   callMs: number
   slowestMs: number
 }
-
 export interface Run {
   run: number
   startedAt: string
@@ -176,18 +166,23 @@ export function writeCards(
     const answers = card.slots.answers.map(({ text, key }) =>
       key === '' ? { text } : { text, key },
     )
-    const kept = Object.entries({ ...card.slots, answers }).filter(([, v]) => !empty(v))
-    return { ...card, slots: Object.fromEntries(kept) }
+    return {
+      ...card,
+      slots: Object.fromEntries(
+        Object.entries({ ...card.slots, answers }).filter(([, v]) => !empty(v)),
+      ),
+    }
   })
   return store.write(paths.cards(course, lecture), stringify(inFile, { lineWidth: 0 }))
 }
 
 export function titleFromFile(file: string, number: number): string {
-  const name = file
-    .replace(/\.pdf$/i, '')
-    .replace(/^[\d\s._-]+/, '')
-    .replace(/_+/g, ' ')
-  return name || `Lecture ${number}`
+  return (
+    file
+      .replace(/\.pdf$/i, '')
+      .replace(/^[\d\s._-]+/, '')
+      .replace(/_+/g, ' ') || `Lecture ${number}`
+  )
 }
 
 export async function sha256(bytes: Uint8Array): Promise<string> {
