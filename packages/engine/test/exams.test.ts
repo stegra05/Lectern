@@ -162,9 +162,11 @@ describe('incremental past paper build', () => {
     expect(
       (await cards('03')).filter((c) => c.fields.Asked === '1x').map((c) => c.fields.Front),
     ).toEqual(['Lean startup: why test early?'])
-    expect(
-      (await json<Decision[]>('decisions.json')).filter((d) => d.kind === 'exams'),
-    ).toHaveLength(2)
+    const decisions = await json<Decision[]>('decisions.json')
+    expect(decisions.filter((d) => d.kind === 'exams').map((d) => d.text)).toEqual([
+      expect.stringContaining('2 questions from 1 past papers'),
+      expect.stringContaining('1 questions from 1 past papers came down to 1 questions'),
+    ])
   })
 })
 
