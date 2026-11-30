@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { lectureColour, plural, two } from '../lecture.ts'
 import { useStore } from '../store.ts'
 import { Icon } from '../ui/Icon.tsx'
@@ -13,7 +13,7 @@ interface JumpEntry {
   haystack: string
 }
 
-const stripHtml = (s: string) =>
+export const stripHtml = (s: string) =>
   s
     .replace(/<[^>]+>/g, ' ')
     .replace(/\{\{c\d+::(.*?)\}\}/g, '$1')
@@ -25,6 +25,9 @@ export function QuickJump({ onClose }: { onClose: () => void }) {
   const jumpTo = useStore((s) => s.jumpTo)
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const clearRef = useRef<HTMLButtonElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
 
   const entries = useMemo<JumpEntry[]>(() => {
     if (!course) return []
@@ -77,6 +80,12 @@ export function QuickJump({ onClose }: { onClose: () => void }) {
   const clamped = matches.length === 0 ? 0 : Math.min(active, matches.length - 1)
 
   useEffect(() => {
+    listRef.current
+      ?.querySelector<HTMLElement>("[aria-selected='true']")
+      ?.scrollIntoView({ block: 'nearest' })
+  }, [clamped, matches.length])
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
@@ -102,13 +111,21 @@ export function QuickJump({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-label="Quick jump"
         onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key !== 'Tab') return
+          e.preventDefault()
+          if (query && document.activeElement === inputRef.current) clearRef.current?.focus()
+          else inputRef.current?.focus()
+        }}
       >
         <div className="jump-input-row">
           <Icon name="search" size={14} stroke={1.6} />
           <input
+            ref={inputRef}
             className="jump-input"
             autoFocus
             aria-label="Search lectures, concepts and cards"
+            aria-activedescendant={matches[clamped] ? `jump-option-${clamped}` : undefined}
             placeholder="Jump to a lecture, concept or card..."
             value={query}
             onChange={(e) => {
@@ -130,22 +147,29 @@ export function QuickJump({ onClose }: { onClose: () => void }) {
           />
           {query && (
             <button
+              ref={clearRef}
               type="button"
               className="icon-btn"
               aria-label="Clear search"
-              onClick={() => setQuery('')}
+              onClick={() => {
+                setQuery('')
+                setActive(0)
+                inputRef.current?.focus()
+              }}
             >
               <Icon name="close" size={11} stroke={1.8} />
             </button>
           )}
         </div>
         {matches.length > 0 ? (
-          <ul className="jump-list" role="listbox" aria-label="Results">
+          <ul ref={listRef} className="jump-list" role="listbox" aria-label="Results">
             {matches.map((entry, i) => (
-              <li key={entry.key}>
+              <li key={entry.key} role="none">
                 <button
+                  id={`jump-option-${i}`}
                   type="button"
                   role="option"
+                  tabIndex={-1}
                   aria-selected={i === clamped}
                   className="jump-item"
                   onMouseEnter={() => setActive(i)}

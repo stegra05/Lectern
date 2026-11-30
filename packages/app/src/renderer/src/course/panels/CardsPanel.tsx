@@ -5,6 +5,7 @@ import type { Card, Lecture } from '../../../../shared/contract.ts'
 import { selectedCards, useStore } from '../../store.ts'
 import { lectureColour, plural, two } from '../../lecture.ts'
 import { Icon } from '../../ui/Icon.tsx'
+import { stripHtml } from '../QuickJump.tsx'
 import { SlideThumb } from '../SlideThumb.tsx'
 import { CardEditor } from './CardEditor.tsx'
 
@@ -32,6 +33,7 @@ export function CardsPanel({ close }: { close: ReactNode }) {
   const writeCard = useStore((s) => s.writeCard)
   const [query, setQuery] = useState('')
   const [prevScope, setPrevScope] = useState('')
+  const filterRef = useRef<HTMLInputElement>(null)
   const scope =
     view.level === 'lecture' ? `${view.lecture}:${view.topic ?? ''}:${view.concept ?? ''}` : ''
   if (scope !== prevScope) {
@@ -49,10 +51,10 @@ export function CardsPanel({ close }: { close: ReactNode }) {
   const shown = q
     ? cards.filter((c) =>
         [
-          c.fields.Front,
-          c.fields.Back,
-          c.fields.Text,
-          c.fields.Extra,
+          stripHtml(c.fields.Front ?? ''),
+          stripHtml(c.fields.Back ?? ''),
+          stripHtml(c.fields.Text ?? ''),
+          stripHtml(c.fields.Extra ?? ''),
           c.fields.Role,
           roleName(c.fields.Role),
           c.concept.name,
@@ -91,6 +93,7 @@ export function CardsPanel({ close }: { close: ReactNode }) {
         {cards.length > 0 && (
           <div className="cards-filter">
             <input
+              ref={filterRef}
               className="field"
               aria-label="Filter cards"
               placeholder="Filter cards..."
@@ -102,7 +105,10 @@ export function CardsPanel({ close }: { close: ReactNode }) {
                 type="button"
                 className="icon-btn"
                 aria-label="Clear filter"
-                onClick={() => setQuery('')}
+                onClick={() => {
+                  setQuery('')
+                  filterRef.current?.focus()
+                }}
               >
                 <Icon name="close" size={11} stroke={1.8} />
               </button>
