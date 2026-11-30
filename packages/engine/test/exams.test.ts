@@ -150,6 +150,7 @@ describe('incremental past paper build', () => {
     const sorting = calls('map').find((r) => r.prompt.includes('Sort the questions into families'))!
     expect(sorting.prompt).toContain(QUESTION)
     expect(sorting.prompt).not.toContain('Knight')
+    expect(sorting.prompt).not.toContain('Kickstarter')
     expect(sorting.prompt).toContain('Lecture 3 Lean startup')
     expect(sorting.prompt).not.toContain('Lecture 1')
 

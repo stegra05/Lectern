@@ -427,13 +427,19 @@ describe('cloze, provenance, code, tooLong, saysNothing and leansOnSlides', () =
 
   it.each([
     ['What does slide 16 invite students to do?', true],
+    ['What does the lecture prioritize first when generating ideas?', true],
     ['Last session: what was covered?', true],
     ['Today’s topics:', true],
+    ['What does the wrap-up say about basic growth strategies?', true],
+    ['What did the lecture say about risk?', true],
     ['What was covered in class?', true],
     ['Welche Begriffe nennt die Folie zur Relationenalgebra?', true],
     ['Knight (1921): what is risk?', false],
+    ['Which brainstorming session rule defers judgement?', false],
     ['What does the class constructor initialise?', false],
     ['How does the session token expire?', false],
+    ['Which methods are overridden in class B?', false],
+    ['HIGGS case: what was the start-up trying to find?', false],
   ])('leansOnSlides(%s) -> %s', (front, rejected) => {
     expect(leansOnSlides(draft({ front, role: 'definition' })).length > 0).toBe(rejected)
     expect(

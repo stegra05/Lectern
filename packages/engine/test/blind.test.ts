@@ -66,7 +66,19 @@ describe('the blind sample', () => {
     expect(seed).toBe(7)
     expect(pairs.map((p) => p.concept.slice(0, 2)).sort()).toEqual(['01', '02', '03'])
     const text = await readFile(sample, 'utf8')
+    expect(text).toContain('Pair 3')
+    expect(text).toContain('Lectern is:')
     expect(text).not.toMatch(/Lecture 1|Deck|definition|cloze-list|none|\[\.\.\.\]/)
+    const first = pairs[0]!
+    const [a, b] = text.split(/^Pair 1$/m)[1]!.split(/^B$/m)
+    expect(a).toContain(first.lectern === 'A' ? 'Lectern' : 'Reference')
+    expect(b).toContain(first.lectern === 'A' ? 'Reference' : 'Lectern')
+    for (const { pair, concept } of pairs) {
+      const block = text.split(/^Pair /m)[pair]!
+      expect(block.match(/Lectern \S+\?|Reference \S+\?/g)).toEqual(
+        expect.arrayContaining([`Lectern ${concept}?`, `Reference ${concept}?`]),
+      )
+    }
     await run(
       'draw',
       folder,

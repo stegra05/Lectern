@@ -67,9 +67,9 @@ describe('the exam eval CLI', () => {
     expect(
       Object.keys(JSON.parse(await readFile(join(root, 'verdicts.json'), 'utf8')) as object),
     ).toHaveLength(verdicts.length)
-    expect((await run('compare', rubric, deck, deck)).out).toContain(
-      'Difference: +0.0 points of coverage',
-    )
+    const compared = await run('compare', rubric, deck, deck)
+    expect(compared.out).toContain('Difference: +0.0 points of coverage')
+    expect(compared.out).toContain('Too few questions for an interval')
   })
 
   it('rejects unknown cards, broken verdicts.json, and invalid batch sizes', async () => {

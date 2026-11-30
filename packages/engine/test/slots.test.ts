@@ -85,8 +85,8 @@ describe('a key term', () => {
     const eq = def('a == b holds when both are equal', 'both')
     expect(checkSlots(eq)).toEqual([])
     expect(drafted(eq).answers[0]).toBe('a  b holds when ==both== are equal')
-    expect(cardFields(toCard(tidy(eq), placement)).Back).toBe(
-      'a == b holds when <mark>both</mark> are equal',
-    )
+    const eqCard = toCard(tidy(eq), placement)
+    expect(eqCard.slots).toEqual(eq)
+    expect(cardFields(eqCard).Back).toBe('a == b holds when <mark>both</mark> are equal')
   })
 })

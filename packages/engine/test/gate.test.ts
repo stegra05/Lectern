@@ -35,8 +35,12 @@ describe('gate & answerLengths', () => {
     ).toBe('worse')
 
     const flat = [0.5, 0.5].map((c) => build(c))
-    expect(gate(flat, flat)).toMatchObject({ verdict: 'unclear', difference: 0 })
-    expect(gate([build(0.485), build(0.477)], [build(0.552)]).verdict).toBe('unclear')
+    const same = gate(flat, flat)
+    expect(same).toMatchObject({ verdict: 'unclear', difference: 0 })
+    expect(same.bar).toBeGreaterThan(0.1)
+    const lucky = gate([build(0.485), build(0.477)], [build(0.552)])
+    expect(lucky.difference).toBeCloseTo(0.071, 3)
+    expect(lucky.verdict).toBe('unclear')
 
     const bar = (n: number) =>
       gate(
@@ -47,13 +51,14 @@ describe('gate & answerLengths', () => {
     expect(bar(3)).toBeCloseTo(0.059, 3)
     expect(bar(5)).toBeCloseTo(0.038, 3)
 
-    expect(
-      gate(
-        old,
-        [0.55, 0.6, 0.57].map((c) => build(c)),
-      ).verdict,
-    ).toBe('better')
-    expect(gate(old, [build(0.573)]).verdict).toBe('unclear')
+    const three = gate(
+      old,
+      [0.55, 0.6, 0.57].map((c) => build(c)),
+    )
+    const one = gate(old, [build(0.573)])
+    expect(one.bar).toBeGreaterThan(three.bar)
+    expect(three.verdict).toBe('better')
+    expect(one.verdict).toBe('unclear')
     expect(() => gate([build(0.4)], [build(0.6)])).toThrow('at least two builds of one side')
     expect(() => gate(old, [])).toThrow('builds of both sides')
   })

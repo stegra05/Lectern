@@ -205,8 +205,32 @@ describe('lecture ordering & fromGroups', () => {
       },
       id,
     )
-    expect(map.topics[0]!.concepts[0]!.facts).toHaveLength(2)
-    expect(map.topics[1]!.concepts[0]!.facts).toHaveLength(1)
+    expect(map).toEqual({
+      title: 'Growth',
+      topics: [
+        {
+          name: 'Phases',
+          concepts: [
+            {
+              name: 'Greiner growth phases',
+              facts: [
+                { text: 'Greiner names five phases.', slide: 9, items: 5 },
+                { text: 'Creativity ends in a crisis of leadership.', slide: 9, items: 0 },
+              ],
+            },
+          ],
+        },
+        {
+          name: 'Exit',
+          concepts: [
+            {
+              name: 'IPO',
+              facts: [{ text: 'An IPO sells shares on a stock market.', slide: 14, items: 0 }],
+            },
+          ],
+        },
+      ],
+    })
 
     const rescued = fromGroups(
       facts,

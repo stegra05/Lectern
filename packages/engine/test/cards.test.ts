@@ -277,6 +277,9 @@ describe('stored slots and ids', () => {
     )
     expect(list.slots.front).toBe('Six Thinking Hats method:')
     expect(list.slots.answers[1]).toEqual({ text: 'red and black', key: 'red' })
+    expect(list.fields.Text).toBe(
+      'Six Thinking Hats method:<ul><li>{{c1::white}}</li><li>{{c2::<mark>red</mark> and black}}</li></ul>',
+    )
   })
 
   it('builds stable card ids that survive rewording', () => {
