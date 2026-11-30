@@ -2,21 +2,14 @@ import { ankiNotOpen, EngineError } from '../errors.ts'
 import type { AnkiPort, Note, NoteType } from '../ports.ts'
 
 export interface MemoryAnki extends AnkiPort {
-  /** False behaves like Anki being closed: every call fails. */
   open: boolean
-  /** True makes every call take effect and then fail as a timeout does: Anki may still finish what it was asked. */
   answersLost: boolean
   readonly types: Map<string, NoteType>
   readonly decks: Set<string>
-  /** File name to base64. */
   readonly media: Map<string, string>
   readonly notes: (Note & { id: number })[]
 }
 
-/**
- * An Anki that lives in memory and refuses what the real one refuses: a note for a note type,
- * a field or a deck it does not have. For tests, and for the app when it runs offline.
- */
 export function memoryAnki(): MemoryAnki {
   const types = new Map<string, NoteType>()
   const decks = new Set<string>(['Default'])
@@ -29,7 +22,6 @@ export function memoryAnki(): MemoryAnki {
     if (!type) throw new Error(`model was not found: ${name}`)
     return type
   }
-  /** Every call answers like the add-on does: later, and not at all while Anki is closed. */
   const answer = <T>(work: () => T): Promise<T> =>
     anki.open
       ? Promise.resolve()
@@ -67,11 +59,9 @@ export function memoryAnki(): MemoryAnki {
       }),
     deckNames: () => answer(() => [...decks]),
     createDeck: (name) =>
-      answer(() => {
-        // Anki creates the parents of a subdeck with it.
-        name.split('::').forEach((_, i, parts) => decks.add(parts.slice(0, i + 1).join('::')))
-      }),
-    // As Anki 26 does: the file is written under its name in lowercase.
+      answer(() =>
+        name.split('::').forEach((_, i, parts) => decks.add(parts.slice(0, i + 1).join('::'))),
+      ),
     storeMedia: (name, data) => answer(() => void media.set(name.toLowerCase(), data)),
     updateNote: (id, fields) =>
       answer(() => {
@@ -88,14 +78,13 @@ export function memoryAnki(): MemoryAnki {
           if (at >= 0) notes.splice(at, 1)
         }
       }),
-    existingNotes: (ids) => answer(() => ids.filter((id) => notes.some((note) => note.id === id))),
-    taggedNotes: (tag) =>
-      answer(() => notes.filter((note) => note.tags.includes(tag)).map((note) => note.id)),
+    existingNotes: (ids) => answer(() => ids.filter((id) => notes.some((n) => n.id === id))),
+    taggedNotes: (tag) => answer(() => notes.filter((n) => n.tags.includes(tag)).map((n) => n.id)),
     addNote: (note) =>
       answer(() => {
         const type = typeOf(note.noteType)
         if (!decks.has(note.deck)) throw new Error(`deck was not found: ${note.deck}`)
-        const unknown = Object.keys(note.fields).filter((field) => !type.fields.includes(field))
+        const unknown = Object.keys(note.fields).filter((f) => !type.fields.includes(f))
         if (unknown.length > 0) throw new Error(`fields were not found: ${unknown.join(', ')}`)
         if (!note.fields[type.fields[0]!]) throw new Error('cannot create note because it is empty')
         const id = nextId++

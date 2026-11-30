@@ -8,14 +8,9 @@ import type {
 } from '../ports.ts'
 
 export interface ScriptedModel extends ModelPort {
-  /** Every request the engine made, in order. */
   readonly requests: ModelRequest[]
 }
 
-/**
- * A model that follows a script: `reply` gets each request and returns, or resolves to, the
- * JSON the model would have sent. No network. Each call costs `cost` dollars, nothing by default.
- */
 export function scriptedModel(
   reply: (request: ModelRequest) => unknown,
   cost: number | ((request: ModelRequest) => number) = 0,
@@ -28,12 +23,14 @@ export function scriptedModel(
     async complete(request) {
       requests.push(request)
       const data = await reply(request)
-      const inputTokens = Math.ceil(
-        (request.system.length + request.context.length + request.prompt.length) / 4,
-      )
-      const outputTokens = Math.ceil(JSON.stringify(data).length / 4)
-      const costUsd = typeof cost === 'number' ? cost : cost(request)
-      request.onUsage({ inputTokens, cachedInputTokens: 0, outputTokens, costUsd })
+      request.onUsage({
+        inputTokens: Math.ceil(
+          (request.system.length + request.context.length + request.prompt.length) / 4,
+        ),
+        cachedInputTokens: 0,
+        outputTokens: Math.ceil(JSON.stringify(data).length / 4),
+        costUsd: typeof cost === 'number' ? cost : cost(request),
+      })
       return data
     },
   }
@@ -43,10 +40,6 @@ export interface ScriptedDecisions extends DecisionsPort {
   readonly requests: DecisionRequest[]
 }
 
-/**
- * A decision model that follows a script: `answer` gets each question with its request.
- * A question the script does not answer gets no verdict, as when the real model declines.
- */
 export function scriptedDecisions(
   answer: (question: Question, request: DecisionRequest) => Answer | undefined,
 ): ScriptedDecisions {
