@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { expect } from 'vitest'
 import {
   scriptedDecisions,
   scriptedModel,
@@ -8,18 +9,15 @@ import {
 } from '../src/adapters/fake.ts'
 import { memoryAnki } from '../src/adapters/memory-anki.ts'
 import { nodeStore } from '../src/adapters/node-store.ts'
+import { offlineDecisions, offlineModel } from '../src/adapters/offline.ts'
 import { pdfjsReader } from '../src/adapters/pdfjs.ts'
-import { createEngine, type Event } from '../src/api.ts'
+import { createEngine, type Event, type Ports } from '../src/api.ts'
 import { withFields } from '../src/cards/model.ts'
 import { readCards } from '../src/course.ts'
 import type { ModelPort, ModelRequest } from '../src/ports.ts'
 import { decisions, script, SLIDES } from './fixtures.ts'
 import { addSlides, tempRoot, templates } from './helpers.ts'
 
-/**
- * A build in which only the cards of lecture 2 cost money, `dollars` each, and come back late:
- * lecture 1 is finished and saved first, then lecture 2 passes a low cap.
- */
 export function onlyLecture2Costs(dollars: number): RunOptions {
   const ofLecture2 = (r: ModelRequest) => r.context.startsWith('Lecture 02')
   return {
@@ -32,20 +30,72 @@ export function onlyLecture2Costs(dollars: number): RunOptions {
 }
 
 interface RunOptions {
-  /** Dollars each model call is billed, or a price per call. */
   costPerCall?: number | ((request: ModelRequest) => number)
-  /** Dollars per million tokens of the writing model, for the estimate. */
   price?: ModelPort['price']
-  /** Replaces the scripted writing model. */
   script?: (request: ModelRequest) => unknown
-  /** Replaces the scripted decision model. */
   decide?: Parameters<typeof scriptedDecisions>[0]
 }
 
-/**
- * One course folder and the engine on the offline models. Each test file makes its own, so
- * that files run side by side and each builds a course once.
- */
+export function offlineEnv() {
+  let root = ''
+  let anki = memoryAnki()
+  const reset = async (sub = 'library') => {
+    const top = await tempRoot()
+    root = sub ? join(top, sub) : top
+    anki = memoryAnki()
+    return { top, root }
+  }
+  const run = async (
+    command: unknown,
+    overrides: Partial<Ports> = {},
+    signal?: AbortSignal,
+    onEvent?: (e: Event) => void,
+  ): Promise<Event[]> => {
+    const events: Event[] = []
+    await createEngine({
+      store: nodeStore(root),
+      pdf: pdfjsReader,
+      model: offlineModel(),
+      decisions: offlineDecisions(),
+      anki,
+      templates,
+      now: Date.now,
+      ...overrides,
+    }).run(
+      command,
+      (e) => {
+        events.push(e)
+        onEvent?.(e)
+      },
+      signal,
+    )
+    return events
+  }
+  const last = async (command: unknown, overrides?: Partial<Ports>) =>
+    (await run(command, overrides)).at(-1)!
+  const only = async <T extends Event['type']>(
+    command: unknown,
+    type: T,
+    overrides?: Partial<Ports>,
+  ) => {
+    const events = await run(command, overrides)
+    expect(events.map((e) => e.type)).toEqual([type])
+    return events[0] as Extract<Event, { type: T }>
+  }
+  return {
+    get root() {
+      return root
+    },
+    get anki() {
+      return anki
+    },
+    reset,
+    run,
+    last,
+    only,
+  }
+}
+
 export function pipeline() {
   let root = ''
   let model: ScriptedModel
@@ -70,24 +120,19 @@ export function pipeline() {
     json,
     cards,
     card: async (lecture: string, id: string) => (await cards(lecture)).find((c) => c.id === id)!,
-    /** The requests of one task the writing model got. */
     calls: (task: string) => model.requests.filter((r) => r.task === task),
-    /** Matches the request that asks for one fact. */
     about: (fact: string) => (r: { prompt: string }) => r.prompt.includes(`Fact to test: ${fact}`),
-
-    /** A course folder holding the given lectures of `SLIDES`. */
     courseOf: async (...files: string[]): Promise<void> => {
       root = await tempRoot()
       for (const file of files) await addSlides(root, file, SLIDES[file]!)
     },
-
-    /** Runs one command against the course folder with a ticking clock. */
     run: async (command: unknown, options: RunOptions = {}): Promise<Event[]> => {
       model = scriptedModel(options.script ?? script, options.costPerCall)
       if (options.price) Object.assign(model, { price: options.price })
       decider = scriptedDecisions(options.decide ?? decisions)
       let clock = Date.UTC(2026, 10, 14)
-      const ports = {
+      const events: Event[] = []
+      await createEngine({
         store: nodeStore(root),
         pdf: pdfjsReader,
         model,
@@ -95,9 +140,7 @@ export function pipeline() {
         anki: memoryAnki(),
         templates,
         now: () => (clock += 1000),
-      }
-      const events: Event[] = []
-      await createEngine(ports).run(command, (event) => events.push(event))
+      }).run(command, (event) => events.push(event))
       return events
     },
   }

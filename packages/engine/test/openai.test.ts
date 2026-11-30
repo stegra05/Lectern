@@ -6,7 +6,6 @@ import { EngineError } from '../src/api.ts'
 import { ProviderError } from '../src/errors.ts'
 import type { ModelPort, ModelRequest } from '../src/ports.ts'
 
-/** Nothing listens at this address, so a call fails at once and without a retry. */
 const nowhere = { apiKey: 'test', baseURL: 'http://127.0.0.1:1', maxRetries: 0 }
 const unreachable = new ProviderError(
   'OpenAI could not be reached.',
@@ -14,7 +13,6 @@ const unreachable = new ProviderError(
   'connection',
 )
 const onUsage = () => undefined
-
 const request: ModelRequest = {
   task: 'fill',
   system: '',
@@ -26,24 +24,9 @@ const request: ModelRequest = {
   onUsage,
 }
 
-describe('the OpenAI adapters when OpenAI cannot be reached', () => {
-  it('turn a failed connection into an error that names the fix', async () => {
-    await expect(openaiModel(undefined, nowhere).complete(request)).rejects.toEqual(unreachable)
-    await expect(
-      openaiDecisions(nowhere).decide({
-        context: '',
-        images: [],
-        questions: [{ type: 'predicate', statement: 'Is it?' }],
-        onUsage,
-      }),
-    ).rejects.toEqual(unreachable)
-  })
-})
-
 const servers: Server[] = []
 afterEach(() => Promise.all(servers.splice(0).map((s) => new Promise((done) => s.close(done)))))
 
-/** Options for an adapter whose every call is answered with one canned reply, as by OpenAI. */
 async function serving(status: number, body: unknown) {
   const server = createServer((_, res) => {
     res.writeHead(status, { 'content-type': 'application/json' })
@@ -51,13 +34,11 @@ async function serving(status: number, body: unknown) {
   })
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
   servers.push(server)
-  const { port } = server.address() as AddressInfo
-  return { apiKey: 'test', baseURL: `http://127.0.0.1:${port}/v1`, maxRetries: 0 }
-}
-
-/** A model whose every call is answered with one canned reply, standing in for OpenAI. */
-async function answered(status: number, body: unknown): Promise<ModelPort> {
-  return openaiModel(undefined, await serving(status, body))
+  return {
+    apiKey: 'test',
+    baseURL: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+    maxRetries: 0,
+  }
 }
 
 const reply = (fields: Record<string, unknown>) => ({
@@ -80,9 +61,24 @@ const failure = (model: ModelPort) =>
     (error: unknown) => error as EngineError,
   )
 
+describe('the OpenAI adapters when OpenAI cannot be reached', () => {
+  it('turn a failed connection into an error that names the fix', async () => {
+    await expect(openaiModel(undefined, nowhere).complete(request)).rejects.toEqual(unreachable)
+    await expect(
+      openaiDecisions(nowhere).decide({
+        context: '',
+        images: [],
+        questions: [{ type: 'predicate', statement: 'Is it?' }],
+        onUsage,
+      }),
+    ).rejects.toEqual(unreachable)
+  })
+})
+
 describe('the OpenAI writing model when the answer is not usable', () => {
-  it('reads a refusal like the content filter', async () => {
-    const model = await answered(
+  it.each([
+    [
+      'reads a refusal like the content filter',
       200,
       reply({
         output: [
@@ -95,52 +91,41 @@ describe('the OpenAI writing model when the answer is not usable', () => {
           },
         ],
       }),
-    )
-    expect(await failure(model)).toEqual(
-      new EngineError(
-        'The model declined to work on these slides.',
-        'Leave this lecture out and build again.',
-      ),
-    )
-  })
-
-  it('turns a failed response into an error that names the fix', async () => {
-    const model = await answered(
+      'The model declined to work on these slides.',
+      'Leave this lecture out and build again.',
+    ],
+    [
+      'turns a failed response into an error that names the fix',
       200,
       reply({ status: 'failed', error: { code: 'server_error', message: 'The model crashed.' } }),
-    )
-    expect(await failure(model)).toEqual(
-      new EngineError(
-        'OpenAI could not finish the answer: The model crashed.',
-        'Build again in a few minutes.',
-      ),
-    )
-  })
-
-  it('turns output that is not JSON into an error that names the fix', async () => {
-    const model = await answered(200, reply({ output_text: '{"cards": [' }))
-    expect(await failure(model)).toEqual(
-      new EngineError(
-        'The model sent an answer that could not be read.',
-        'Build again. If it happens again, leave this lecture out.',
-      ),
-    )
-  })
-
-  it('does not tell the student to wait for a request OpenAI rejected', async () => {
-    const model = await answered(400, {
-      error: { message: 'Too much context.', type: 'invalid_request_error' },
-    })
-    const error = await failure(model)
-    expect(error.message).toContain('Too much context.')
-    expect(error.fix).toBe(
+      'OpenAI could not finish the answer: The model crashed.',
+      'Build again in a few minutes.',
+    ],
+    [
+      'turns output that is not JSON into an error that names the fix',
+      200,
+      reply({ output_text: '{"cards": [' }),
+      'The model sent an answer that could not be read.',
+      'Build again. If it happens again, leave this lecture out.',
+    ],
+    [
+      'does not tell the student to wait for a request OpenAI rejected',
+      400,
+      { error: { message: 'Too much context.', type: 'invalid_request_error' } },
+      'Too much context.',
       'Building again will not change this. Leave this lecture out, or split it into smaller PDFs.',
-    )
-  })
-
-  it('still tells the student to wait when OpenAI itself fails', async () => {
-    const model = await answered(500, { error: { message: 'Oops.', type: 'server_error' } })
-    expect((await failure(model)).fix).toBe('Build again in a few minutes.')
+    ],
+    [
+      'still tells the student to wait when OpenAI itself fails',
+      500,
+      { error: { message: 'Oops.', type: 'server_error' } },
+      'Oops.',
+      'Build again in a few minutes.',
+    ],
+  ])('%s', async (_, status, body, messagePart, fix) => {
+    const error = await failure(openaiModel(undefined, await serving(status, body)))
+    expect(error.message).toContain(messagePart)
+    expect(error.fix).toBe(fix)
   })
 })
 
