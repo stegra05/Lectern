@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
-import { cp, mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
+import { chmod, cp, mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { lecture, writeCourse } from './course-fixture.ts'
 import { launch } from './launch.ts'
 import { LECTURES, makePdf } from './pdf.ts'
 
@@ -23,8 +24,12 @@ const real = process.env.LECTERN_SHOTS_COURSE ? resolve(process.env.LECTERN_SHOT
 test.skip(!out, 'Set LECTERN_SHOTS to a folder to take the pictures.')
 test.setTimeout(15 * 60_000)
 
-async function shoot(page: Page, name: string): Promise<void> {
-  for (const mode of ['light', 'dark'] as const) {
+async function shoot(
+  page: Page,
+  name: string,
+  modes: readonly ('light' | 'dark')[] = ['light', 'dark'],
+): Promise<void> {
+  for (const mode of modes) {
     await page.emulateMedia({ colorScheme: mode })
     await page.waitForTimeout(400)
     await page.screenshot({ path: join(out!, `${name}-${mode}.png`) })
@@ -305,6 +310,88 @@ test('pictures of the details with the goal and deleting the course', async () =
     await panel.getByRole('button', { name: 'Delete course' }).click()
     await panel.getByRole('button', { name: 'Delete Entrepreneurship' }).scrollIntoViewIfNeeded()
     await shoot(page, '16-details-delete-ask')
+  } finally {
+    await app.close()
+  }
+})
+
+test('the rings in awkward cases', async () => {
+  await mkdir(out!, { recursive: true })
+  const courses = await writeCourse([
+    lecture(1, 'Wahrscheinlichkeitsrechnungsgrundlagen', 3, 3),
+    lecture(2, 'Effectuation', 4, 4),
+  ])
+  const { app, page } = await launch({ courses })
+  try {
+    await page.getByPlaceholder('sk-...').fill('sk-offline')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.locator('.course-card').first().click()
+
+    await page.getByRole('button', { name: /Open lecture 01/ }).click()
+    await expect(page.getByRole('button', { name: /^All cards of lecture 01/ })).toBeVisible()
+    await page.waitForTimeout(1500)
+    await page.mouse.move(5, 300)
+    await shoot(page, 'map-long-title')
+
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows()[0]?.setContentSize(900, 600),
+    )
+    await page.getByRole('button', { name: /Go to lecture 02/ }).click()
+    await expect(page.getByRole('button', { name: /^All cards of lecture 02/ })).toBeVisible()
+    await page.mouse.move(5, 300)
+    await page.waitForTimeout(1500)
+    await shoot(page, 'map-small-window')
+  } finally {
+    await app.close()
+  }
+})
+
+test('a build that failed while the student was on the list', async () => {
+  await mkdir(out!, { recursive: true })
+  const courses = await mkdtemp(join(tmpdir(), 'lectern-shots-'))
+  const folder = join(courses, 'Statistics')
+  await mkdir(join(folder, 'slides'), { recursive: true })
+  await writeFile(
+    join(folder, 'course.json'),
+    JSON.stringify({ format: 1, name: 'Statistics', goal: 'good', lectures: [] }),
+  )
+  await writeFile(join(folder, 'slides', '01.pdf'), await makePdf([['Lecture'], ['Slide']]))
+  const { app, page } = await launch({ courses, delayMs: 400 })
+  try {
+    await page.getByPlaceholder('sk-...').fill('sk-offline')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await page.locator('.course-card').first().click()
+    await expect(page.getByRole('button', { name: 'Make my cards' })).toBeVisible()
+    await chmod(folder, 0o555)
+    await page.getByRole('button', { name: 'Make my cards' }).click()
+    await page.getByRole('button', { name: 'Courses' }).first().click()
+    await expect(page.locator('.course-card')).toHaveCount(1)
+    await page.waitForTimeout(4000)
+    await chmod(folder, 0o755)
+    await page.locator('.course-card').first().click()
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible()
+    await shoot(page, 'failure-kept-for-course', ['light'])
+  } finally {
+    await chmod(folder, 0o755)
+    await app.close()
+  }
+})
+
+test('a key that cannot be stored, on first run', async () => {
+  await mkdir(out!, { recursive: true })
+  const { app, page } = await launch()
+  try {
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('key:save')
+      ipcMain.handle('key:save', () => {
+        throw new Error('ENOSPC')
+      })
+    })
+    await page.getByPlaceholder('sk-...').fill('sk-offline')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await expect(page.getByRole('alert')).toContainText('could not store the key')
+    await expect(page.getByPlaceholder('sk-...')).toBeEditable()
+    await shoot(page, 'key-not-stored-first-run', ['light'])
   } finally {
     await app.close()
   }
