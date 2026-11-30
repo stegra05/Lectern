@@ -85,17 +85,10 @@ const F = {
 }
 
 const fact = (text: string, slide: number, items = 0) => ({ text, slide, items })
+type FactSpec = { text: string; slide: number; items: number }
+type TopicSpec = { name: string; concepts: { name: string; facts: FactSpec[] }[] }
 
-const MAPS: Record<
-  string,
-  {
-    title: string
-    topics: {
-      name: string
-      concepts: { name: string; facts: { text: string; slide: number; items: number }[] }[]
-    }[]
-  }
-> = {
+const MAPS: Record<string, { title: string; topics: TopicSpec[] }> = {
   '01 Risk.pdf': {
     title: 'Risk and uncertainty',
     topics: [
@@ -161,37 +154,31 @@ export const EXAM = ['Exam Winter 2025/26', '1) What is risk according to Knight
 export const EXAM_ANSWER = 'Knight (1921): risk is an outcome whose probability can be calculated.'
 export const EXAM_GAP = 'Kickstarter funds a project only when it reaches its goal.'
 
+const qa = (question: string, answer: string, extra = '') => ({ question, answer, extra })
+const tm = (question: string, term: string, extra = '') => ({ question, term, extra })
+
 const FILLS: Record<string, unknown> = {
-  [EXAM_ANSWER]: {
-    question: 'Knight (1921): how is risk defined?',
-    answer: 'An outcome whose ==probability can be calculated==.',
-    extra: '',
-  },
-  [EXAM_GAP]: {
-    question: 'Kickstarter: when does a project get its money?',
-    answer: 'Only when it ==reaches its funding goal==.',
-    extra: '',
-  },
-  [F.riskIs]: {
-    question: 'Knight (1921): what is risk?',
-    answer: 'An outcome with a ==probability that is known== or can be worked out.',
-    extra: '',
-  },
-  [F.riskTerm]: {
-    question: 'Knight: which kind of outcome has a probability that can be calculated?',
-    term: 'Risk',
-    extra: '',
-  },
-  [F.riskCase]: {
-    question: 'Opening a hairdresser shop: which kind of outcome?',
-    term: 'risk',
-    extra: '',
-  },
-  [F.uncertaintyIs]: {
-    question: 'Is uncertainty an outcome whose probability cannot be calculated?',
-    answer: 'An outcome whose ==probability cannot be calculated==.',
-    extra: '',
-  },
+  [EXAM_ANSWER]: qa(
+    'Knight (1921): how is risk defined?',
+    'An outcome whose ==probability can be calculated==.',
+  ),
+  [EXAM_GAP]: qa(
+    'Kickstarter: when does a project get its money?',
+    'Only when it ==reaches its funding goal==.',
+  ),
+  [F.riskIs]: qa(
+    'Knight (1921): what is risk?',
+    'An outcome with a ==probability that is known== or can be worked out.',
+  ),
+  [F.riskTerm]: tm(
+    'Knight: which kind of outcome has a probability that can be calculated?',
+    'Risk',
+  ),
+  [F.riskCase]: tm('Opening a hairdresser shop: which kind of outcome?', 'risk'),
+  [F.uncertaintyIs]: qa(
+    'Is uncertainty an outcome whose probability cannot be calculated?',
+    'An outcome whose ==probability cannot be calculated==.',
+  ),
   [F.insurable]: {
     question: 'Risk versus uncertainty: how insurable is each?',
     sideA: 'Risk',
@@ -205,82 +192,62 @@ const FILLS: Record<string, unknown> = {
     items: ['bird in hand', 'affordable loss', 'crazy quilt', 'lemonade', 'pilot in the plane'],
     extra: '',
   },
-  [F.birdIs]: {
-    question: 'What does the bird in hand principle tell a founder?',
-    answer: LONG,
-    extra: '',
-  },
-  [F.birdMeans]: {
-    question: 'Which principle puts means before goals?',
-    term: 'the principle that the means come before the goals',
-    extra: '',
-  },
-  [F.riskAgain]: {
-    question: 'Knight (1921): what is risk?',
-    answer: 'An outcome whose ==probability can be calculated==.',
-    extra: '',
-  },
+  [F.birdIs]: qa('What does the bird in hand principle tell a founder?', LONG),
+  [F.birdMeans]: tm(
+    'Which principle puts means before goals?',
+    'the principle that the means come before the goals',
+  ),
+  [F.riskAgain]: qa(
+    'Knight (1921): what is risk?',
+    'An outcome whose ==probability can be calculated==.',
+  ),
   [F.loop]: {
     question: 'Lean loop: which step follows build?',
     givenSteps: ['Build'],
     nextSteps: ['Measure'],
     extra: '',
   },
-  [F.mvp]: {
-    question: 'Knight (1921): what is uncertainty exactly?',
-    answer: 'A ==minimum viable product== is built.',
-    extra: '',
-  },
-  [F.early]: {
-    question: 'Lean startup: how does it lower risk?',
-    answer: 'By ==trying ideas out== before spending much.',
-    extra: '',
-  },
-  [F.examDate]: {
-    question: 'When does the exam take place?',
-    answer: 'On ==11 February==.',
-    extra: '',
-  },
-  [F.pivotIs]: {
-    question: 'What does the slide say about a pivot?',
-    answer: 'It changes the ==strategy== and keeps the vision.',
-    extra: '',
-  },
-  [F.persevere]: {
-    question: 'When does a venture persevere?',
-    answer: 'A venture ==perseveres==.',
-    extra: '',
-  },
+  [F.mvp]: qa(
+    'Knight (1921): what is uncertainty exactly?',
+    'A ==minimum viable product== is built.',
+  ),
+  [F.early]: qa(
+    'Lean startup: how does it lower risk?',
+    'By ==trying ideas out== before spending much.',
+  ),
+  [F.examDate]: qa('When does the exam take place?', 'On ==11 February==.'),
+  [F.pivotIs]: qa(
+    'What does the slide say about a pivot?',
+    'It changes the ==strategy== and keeps the vision.',
+  ),
+  [F.persevere]: qa('When does a venture persevere?', 'A venture ==perseveres==.'),
 }
 
 const REPAIRS: Record<string, unknown> = {
-  [F.uncertaintyIs]: {
-    question: 'Knight (1921): what is uncertainty?',
-    answer: 'An outcome whose ==probability cannot be calculated==.',
-    extra: 'Example: a radically new product.',
-  },
+  [F.uncertaintyIs]: qa(
+    'Knight (1921): what is uncertainty?',
+    'An outcome whose ==probability cannot be calculated==.',
+    'Example: a radically new product.',
+  ),
   [F.birdMeans]: FILLS[F.birdMeans],
-  [F.pivotIs]: {
-    question: 'Lean startup: what does a pivot change?',
-    answer: 'The ==strategy==, while the vision stays.',
-    extra: '',
-  },
+  [F.pivotIs]: qa(
+    'Lean startup: what does a pivot change?',
+    'The ==strategy==, while the vision stays.',
+  ),
   [F.persevere]: FILLS[F.persevere],
 }
 
 const SPLITS: Record<string, unknown> = {
   [F.birdIs]: {
     cards: [
-      {
-        question: 'Bird in hand: what does a founder start from?',
-        answer: 'From ==who you are==, what you know and whom you know.',
-        extra: '',
-      },
-      {
-        question: 'Bird in hand: what does a founder put first?',
-        answer: 'The ==means==; goals follow from the means at hand.',
-        extra: '',
-      },
+      qa(
+        'Bird in hand: what does a founder start from?',
+        'From ==who you are==, what you know and whom you know.',
+      ),
+      qa(
+        'Bird in hand: what does a founder put first?',
+        'The ==means==; goals follow from the means at hand.',
+      ),
     ],
   },
 }

@@ -11,16 +11,13 @@ const { courseOf, run, json, cards, card, calls, about, text } = h
 
 describe('building a course of two lectures, offline', () => {
   let events: Event[]
-
   beforeAll(async () => {
     await courseOf('01 Risk.pdf', '02 Effectuation.pdf')
     events = await run({ type: 'build', course: 'course' })
   })
 
   it('emits the real phases in order, the estimate first, then the result', () => {
-    const phases = events.filter((e) => e.type === 'phase').map((e) => `${e.phase} ${e.status}`)
-    // Lectures are written and checked one after the other, so the two phases overlap.
-    expect(phases).toEqual([
+    expect(events.filter((e) => e.type === 'phase').map((e) => `${e.phase} ${e.status}`)).toEqual([
       'read started',
       'read done',
       'map started',
@@ -72,13 +69,11 @@ describe('building a course of two lectures, offline', () => {
     const steps = events.flatMap((e) =>
       e.type === 'progress' ? [`${e.phase} ${e.lecture ?? '-'}`] : [],
     )
-    expect(steps.filter((step) => step.startsWith('map'))).toEqual(['map 1', 'map 2'])
-    expect(new Set(steps.filter((step) => step.startsWith('write')))).toEqual(
+    expect(steps.filter((s) => s.startsWith('map'))).toEqual(['map 1', 'map 2'])
+    expect(new Set(steps.filter((s) => s.startsWith('write')))).toEqual(
       new Set(['write 1', 'write 2']),
     )
-    expect(
-      steps.filter((step) => step.startsWith('check')).every((step) => step === 'check -'),
-    ).toBe(true)
+    expect(steps.filter((s) => s.startsWith('check')).every((s) => s === 'check -')).toBe(true)
   })
 
   it('writes the course file', async () => {
@@ -182,7 +177,6 @@ describe('building a course of two lectures, offline', () => {
       '01-uncertainty-definition-1',
       '01-uncertainty-contrast-1',
     ])
-    // Nine cards, up to three of one concept in a call: one call per concept here.
     const told = calls('fill').map((r) => r.prompt.match(/^Fact to test: /gm)!.length)
     expect(told.reduce((sum, n) => sum + n, 0)).toBe(9)
     expect(calls('fill')).toHaveLength(5)
@@ -190,9 +184,7 @@ describe('building a course of two lectures, offline', () => {
   })
 
   it('reads every slide on its own with its picture, then sorts what it found in one call per lecture', () => {
-    // Five slides in lecture 1, four in lecture 2.
     expect(calls('read')).toHaveLength(9)
-    // Both lectures are read at once, so the calls interleave.
     const second = calls('read').find(
       (r) => r.context.startsWith('Lecture file: 01') && r.prompt.startsWith('Read slide 2 '),
     )!
@@ -276,9 +268,7 @@ describe('building a course of two lectures, offline', () => {
     const cloze = await card('02', '02-effectual-principles-cloze-list-1')
     expect(cloze.slots.role).toBe('cloze-list')
     expect(cloze.fields).toEqual({
-      Text:
-        "Sarasvathy's effectual principles:<ul><li>{{c1::bird in hand}}</li><li>{{c2::affordable loss}}</li>" +
-        '<li>{{c3::crazy quilt}}</li><li>{{c4::lemonade}}</li><li>{{c5::pilot in the plane}}</li></ul>',
+      Text: "Sarasvathy's effectual principles:<ul><li>{{c1::bird in hand}}</li><li>{{c2::affordable loss}}</li><li>{{c3::crazy quilt}}</li><li>{{c4::lemonade}}</li><li>{{c5::pilot in the plane}}</li></ul>",
       Role: 'cloze-list',
       Typed: '',
       Lecture: '02',
@@ -296,17 +286,16 @@ describe('building a course of two lectures, offline', () => {
 
   it('shows the model the whole lecture for every card, and slides with little text as pictures', () => {
     const [first, second] = calls('map')
-    expect(first!.images.map((image) => image.slide)).toEqual([1, 4])
+    expect(first!.images.map((i) => i.slide)).toEqual([1, 4])
     expect(first!.images[0]!.png.startsWith('iVBORw0KGgo')).toBe(true)
     expect(first!.context).toContain(
       '[1] Entrepreneurship / Lecture 1: Risk and uncertainty (see the picture of this slide)',
     )
-    expect(second!.images.map((image) => image.slide)).toEqual([1])
+    expect(second!.images.map((i) => i.slide)).toEqual([1])
     for (const fill of calls('fill')) {
       expect(fill.context).toMatch(/^Lecture 0[12] /)
       expect(fill.context).toContain('[2] ')
       expect(fill.effort).toBe('low')
-      // The lecture as text; only the pictures of the call's own cards come with it.
       expect(fill.images).toEqual([])
       expect(fill.context).not.toContain('see the picture')
       const slides = [...fill.prompt.matchAll(/^Fact to test: .+ \(slide (\d+)\)$/gm)].map((m) =>
@@ -318,10 +307,10 @@ describe('building a course of two lectures, offline', () => {
 
   it('gives the model one small form per card type, with the limits and an example', () => {
     const fill = calls('fill').find(about('Risk can be insured, uncertainty cannot.'))!
-    // One reply format for every call, each card in the form of its card type.
     type Forms = { properties: { cards: { items: { anyOf: { properties: object }[] } } } }
-    const forms = (fill.schema as Forms).properties.cards.items.anyOf
-    const contrast = forms.find((f) => JSON.stringify(f).includes('"enum":["contrast"]'))!
+    const contrast = (fill.schema as Forms).properties.cards.items.anyOf.find((f) =>
+      JSON.stringify(f).includes('"enum":["contrast"]'),
+    )!
     expect(Object.keys(contrast.properties)).toEqual([
       'card',
       'cardType',
@@ -336,11 +325,9 @@ describe('building a course of two lectures, offline', () => {
     expect(fill.prompt).toContain('Concept: uncertainty')
     expect(fill.prompt).toContain('Card type: contrast.')
     expect(fill.prompt).toContain('An example of this card type, from another course:')
-    for (const request of h.model.requests) {
-      expect(request.schema).toMatchObject({ type: 'object', additionalProperties: false })
-      expect(JSON.stringify(request.schema)).not.toMatch(
-        /\$schema|minimum|maximum|minLength|maxItems/,
-      )
+    for (const req of h.model.requests) {
+      expect(req.schema).toMatchObject({ type: 'object', additionalProperties: false })
+      expect(JSON.stringify(req.schema)).not.toMatch(/\$schema|minimum|maximum|minLength|maxItems/)
     }
   })
 
@@ -360,9 +347,8 @@ describe('building a course of two lectures, offline', () => {
   })
 
   it('splits a card that is too long into atomic cards, each gated again', async () => {
-    const [split] = calls('split')
     expect(calls('split')).toHaveLength(1)
-    expect(split!.prompt).toContain('- the answer has 33 words; the limit is 25')
+    expect(calls('split')[0]!.prompt).toContain('- the answer has 33 words; the limit is 25')
     expect(
       (await cards('02'))
         .filter((c) => c.concept.id === 'bird-in-hand')
@@ -374,10 +360,9 @@ describe('building a course of two lectures, offline', () => {
   })
 
   it('drops what still fails after two repairs, and a question the course already asks, and lists both', async () => {
-    const tries = calls('repair').filter(
-      about('Under bird in hand, means come first and goals follow.'),
-    )
-    expect(tries).toHaveLength(2)
+    expect(
+      calls('repair').filter(about('Under bird in hand, means come first and goals follow.')),
+    ).toHaveLength(2)
     expect((await json<Lecture>('lectures/02/lecture.json')).dropped).toEqual([
       {
         concept: 'bird in hand',
@@ -395,8 +380,11 @@ describe('building a course of two lectures, offline', () => {
   })
 
   it('keeps one vocabulary: a concept that comes up again takes its name and gets one more card', async () => {
-    const again = (await json<Lecture>('lectures/02/lecture.json')).topics[0]!.concepts[2]!
-    expect(again).toMatchObject({ id: 'risk', name: 'risk', since: 1 })
+    expect((await json<Lecture>('lectures/02/lecture.json')).topics[0]!.concepts[2]).toMatchObject({
+      id: 'risk',
+      name: 'risk',
+      since: 1,
+    })
     expect(
       calls('fill').filter(about('Risk is an outcome whose probability can be calculated.')),
     ).toHaveLength(1)
@@ -438,8 +426,8 @@ describe('building a course of two lectures, offline', () => {
   })
 
   it('writes cost and duration of the run', async () => {
-    const run = await json<Run>('runs/001.json')
-    expect(run).toEqual({
+    const record = await json<Run>('runs/001.json')
+    expect(record).toEqual({
       run: 1,
       startedAt: '2026-11-14T00:00:01.000Z',
       model: 'scripted',
@@ -460,8 +448,7 @@ describe('building a course of two lectures, offline', () => {
       phaseMs: expect.any(Object) as object,
       steps: expect.any(Object) as object,
     })
-    // Every step is timed, and each call it made is counted with its time.
-    expect(Object.keys(run.steps).sort()).toEqual(
+    expect(Object.keys(record.steps).sort()).toEqual(
       [
         'slides',
         'groups',
@@ -474,27 +461,25 @@ describe('building a course of two lectures, offline', () => {
         'save',
       ].sort(),
     )
-    const slides = run.steps.slides!
+    const slides = record.steps.slides!
     expect(slides.calls).toBeGreaterThan(0)
     expect(slides.callMs).toBeGreaterThanOrEqual(slides.calls * 1000)
     expect(slides.slowestMs).toBeLessThanOrEqual(slides.callMs)
-    expect(run.steps.save!.calls).toBe(0)
+    expect(record.steps.save!.calls).toBe(0)
     for (const phase of ['read', 'map', 'write', 'check'] as const)
-      expect(run.phaseMs[phase]).toBeGreaterThan(0)
-    expect(run.inputTokens).toBeGreaterThan(0)
-    expect(run.durationMs).toBeGreaterThan(0)
+      expect(record.phaseMs[phase]).toBeGreaterThan(0)
+    expect(record.inputTokens).toBeGreaterThan(0)
+    expect(record.durationMs).toBeGreaterThan(0)
   })
 
   describe('adding a lecture and building again', () => {
     let before: Map<string, Buffer>
     let decisionsBefore: Decision[]
     let again: Event[]
-
     beforeAll(async () => {
       before = await snapshot(join(h.root, 'course/lectures'))
       decisionsBefore = await json<Decision[]>('decisions.json')
       await addSlides(h.root, '03 Lean startup.pdf', SLIDES['03 Lean startup.pdf']!)
-      // Top grade, so that the two slides of this lecture may carry its three facts.
       again = await run({ type: 'build', course: 'course', goal: 'top' })
     })
 
@@ -517,7 +502,7 @@ describe('building a course of two lectures, offline', () => {
         '02/lecture.json',
       ])
       for (const [path, bytes] of before) expect(after.get(path)!.equals(bytes), path).toBe(true)
-      expect([...after.keys()].filter((path) => !before.has(path)).sort()).toEqual([
+      expect([...after.keys()].filter((p) => !before.has(p)).sort()).toEqual([
         '03/cards.yaml',
         '03/lecture.json',
       ])
@@ -565,7 +550,6 @@ describe('building a course of two lectures, offline', () => {
 describe('slides with little text', () => {
   it('go to the decision model as pictures only with the facts that come from them', async () => {
     await courseOf()
-    // Slides 1, 2, 4 and 5 are short, so each is also shown as a picture. Slide 3 is not.
     await addSlides(h.root, '01 Risk.pdf', [
       ['Entrepreneurship'],
       ['Risk', 'Probability is known'],
@@ -575,19 +559,19 @@ describe('slides with little text', () => {
     ])
     await run({ type: 'build', course: 'course', goal: 'top' })
     const slideOf = new Map<string, number>()
-    const lecture = await json<Lecture>('lectures/01/lecture.json')
-    for (const concept of lecture.topics.flatMap((topic) => topic.concepts)) {
-      for (const fact of concept.facts) slideOf.set(fact.text, fact.slide)
+    for (const c of (await json<Lecture>('lectures/01/lecture.json')).topics.flatMap(
+      (t) => t.concepts,
+    )) {
+      for (const f of c.facts) slideOf.set(f.text, f.slide)
     }
     const pictured = h.decider.requests.filter((r) => r.images.length > 0)
     expect(pictured.length).toBeGreaterThan(0)
-    for (const request of pictured) {
-      const slides = request.questions.map((q) => {
-        const fact = q.type === 'choice' ? /: "(.+)"$/.exec(q.ask)?.[1] : undefined
-        return slideOf.get(fact ?? '')
-      })
+    for (const req of pictured) {
+      const slides = req.questions.map((q) =>
+        slideOf.get(q.type === 'choice' ? (/: "(.+)"$/.exec(q.ask)?.[1] ?? '') : ''),
+      )
       expect(slides).not.toContain(undefined)
-      const shown = request.images.map((image) => image.slide)
+      const shown = req.images.map((i) => i.slide)
       expect(new Set(shown).size).toBe(shown.length)
       expect(shown.sort()).toEqual([...new Set(slides)].filter((s) => shown.includes(s!)).sort())
       expect(shown).not.toContain(1)
@@ -689,9 +673,7 @@ describe('goal and cost', () => {
       message: 'The run was stopped at 0.40 dollars, above its cap of 0.25 dollars.',
       fix: 'The lectures finished before the stop are saved. Build again to make the rest.',
     })
-    // The first slide, then the four reads already under way, pass the cap. Nothing more starts.
     expect(h.model.requests.map((r) => r.task)).toEqual(['read', 'read', 'read', 'read', 'read'])
-    // Only the record of the run is kept, so that the money it spent still shows.
     expect((await readdir(join(h.root, 'course'))).sort()).toEqual(['runs', 'slides'])
     expect(await json('runs/001.json')).toMatchObject({ run: 1, failed: true, cards: 0 })
   })
@@ -702,10 +684,8 @@ describe('a build stopped at its cap, then built again', () => {
   let lectures: Map<string, Buffer>
   let listed: CourseFile
   let again: Event[]
-
   beforeAll(async () => {
     await courseOf('01 Risk.pdf', '02 Effectuation.pdf')
-    // Lecture 1 is finished and saved, then the second card of lecture 2 passes the cap.
     stopped = await run({ type: 'build', course: 'course', capUsd: 0.35 }, onlyLecture2Costs(0.2))
     lectures = await snapshot(join(h.root, 'course/lectures'))
     listed = await json<CourseFile>('course.json')
@@ -722,7 +702,6 @@ describe('a build stopped at its cap, then built again', () => {
     expect(listed.lectures.map((l) => l.number)).toEqual([1])
     const record = await json<Run>('runs/001.json')
     expect(record).toMatchObject({ run: 1, failed: true, lectures: [1], cards: 5 })
-    // The calls already under way when the cap was passed are paid and counted too.
     expect(record.costUsd).toBeGreaterThan(0.35)
   })
 
@@ -754,7 +733,6 @@ describe('a build stopped at its cap, then built again', () => {
 describe('a build that fails on a store write while lecture 2 is still working', () => {
   it('stops asking the model at once, and records the calls that were under way', async () => {
     await courseOf('01 Risk.pdf', '02 Effectuation.pdf')
-    // The cards of lecture 1 cannot be written: a folder sits where the file goes.
     await mkdir(join(h.root, 'course/lectures/01/cards.yaml'), { recursive: true })
     const events = await run({ type: 'build', course: 'course' }, onlyLecture2Costs(0))
     expect(events.at(-1)).toMatchObject({ type: 'failed' })
@@ -776,8 +754,7 @@ describe('commands', () => {
   })
 
   it('rejects a command it does not know', async () => {
-    const [event] = await run({ type: 'outline', course: 'course' })
-    expect(event).toMatchObject({
+    expect((await run({ type: 'outline', course: 'course' }))[0]).toMatchObject({
       type: 'failed',
       message: 'Lectern did not understand this command.',
     })
