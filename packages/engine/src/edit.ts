@@ -5,9 +5,9 @@
  */
 
 import type { Emit } from './commands.ts'
-import { toCard, type Card } from './cards/card.ts'
-import { withFields } from './cards/fields.ts'
-import { cardId } from './cards/id.ts'
+import { toCard, type Card } from './cards/model.ts'
+import { withFields } from './cards/model.ts'
+import { cardId } from './cards/model.ts'
 import {
   blankSlots,
   checkSlots,

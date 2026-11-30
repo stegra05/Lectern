@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { toCard } from '../src/cards/card.ts'
-import { cardFields } from '../src/cards/fields.ts'
+import { toCard } from '../src/cards/model.ts'
+import { cardFields } from '../src/cards/model.ts'
 import { checkSlots, fromDraft, tidy, toDraft, type Slots } from '../src/cards/slots.ts'
 
 /** The slots of a gap sentence as the model writes it. */

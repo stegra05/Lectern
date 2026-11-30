@@ -3,7 +3,7 @@
  * usable: code closes every gap itself.
  */
 
-import { conceptId } from './cards/words.ts'
+import { conceptId } from './cards/model.ts'
 import type { Concept, LeftOut, Topic } from './course.ts'
 
 export const TITLE_CHARS = 32

@@ -12,11 +12,11 @@
  */
 
 import { parse, stringify } from 'yaml'
-import type { Card } from './cards/card.ts'
+import type { Card } from './cards/model.ts'
 import type { Goal, Role } from './cards/roles.ts'
 import type { Slots } from './cards/slots.ts'
 import type { FactKind } from './decide.ts'
-import { two } from './cards/words.ts'
+import { two } from './cards/model.ts'
 import { EngineError } from './errors.ts'
 import type { Store } from './ports.ts'
 

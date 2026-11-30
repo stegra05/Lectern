@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { findClashes } from '../src/clash.ts'
+import { findClashes } from '../src/cards/model.ts'
 import { CAP_FLOOR_USD, CAP_MULTIPLE, estimate, shownEuros } from '../src/cost.ts'
 import type { Concept, Topic } from '../src/course.ts'
 import type { FactKind } from '../src/decide.ts'

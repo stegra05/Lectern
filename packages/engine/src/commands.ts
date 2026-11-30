@@ -6,7 +6,7 @@
 import { z } from 'zod'
 import { GOALS, ROLES, type Goal } from './cards/roles.ts'
 import { OWN_ROLES, type Problem, type Slots } from './cards/slots.ts'
-import type { ShownCard } from './cards/fields.ts'
+import type { ShownCard } from './cards/model.ts'
 import type { ProviderError, Unreadable } from './errors.ts'
 import type { Added, CourseState, CourseSummary, Shelf } from './library.ts'
 

@@ -40,7 +40,7 @@ import { parseArgs } from 'node:util'
 import { parse } from 'yaml'
 import { nodeStore } from '../src/adapters/node-store.ts'
 import { pdfjsReader } from '../src/adapters/pdfjs.ts'
-import { CLOZE, htmlToText, two } from '../src/cards/words.ts'
+import { CLOZE, htmlToText, two } from '../src/cards/model.ts'
 import {
   paths,
   readCards,
@@ -49,7 +49,7 @@ import {
   type Lecture,
   type Run,
 } from '../src/course.ts'
-import { questionAndAnswer } from '../src/cards/question-answer.ts'
+import { questionAndAnswer } from '../src/cards/model.ts'
 import { slideText } from '../src/slides.ts'
 import { believable, spread } from './spread.ts'
 

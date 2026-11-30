@@ -17,15 +17,15 @@
 
 import type { BuildCommand, Emit, EstimateCommand, Event } from './commands.ts'
 import { createAsk, type AskModel, type Decide, type Meter } from './ask.ts'
-import { toCard, type Card } from './cards/card.ts'
-import { cardFields } from './cards/fields.ts'
-import { cardId } from './cards/id.ts'
-import { questionAndAnswer } from './cards/question-answer.ts'
+import { toCard, type Card } from './cards/model.ts'
+import { cardFields } from './cards/model.ts'
+import { cardId } from './cards/model.ts'
+import { questionAndAnswer } from './cards/model.ts'
 import { fromDraft } from './cards/slots.ts'
 import { GOAL_PRESETS, type Draft, type Goal, type Role } from './cards/roles.ts'
 import { leansOnSlides, saysNothing, tooLong, validateDraft } from './cards/validate.ts'
-import { htmlToText, slideRange, slug, two } from './cards/words.ts'
-import { findClashes } from './clash.ts'
+import { htmlToText, slideRange, slug, two } from './cards/model.ts'
+import { findClashes } from './cards/model.ts'
 import { estimate, LOW_TEXT_CHARS, shownEuros } from './cost.ts'
 import {
   assignNumbers,

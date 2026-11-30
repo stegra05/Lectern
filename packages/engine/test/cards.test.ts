@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { excerpt, toCard, type Placement } from '../src/cards/card.ts'
-import { withFields } from '../src/cards/fields.ts'
-import { cardId } from '../src/cards/id.ts'
+import { excerpt, toCard, type Placement } from '../src/cards/model.ts'
+import { withFields } from '../src/cards/model.ts'
+import { cardId } from '../src/cards/model.ts'
 import type { Draft } from '../src/cards/roles.ts'
 import { fromDraft } from '../src/cards/slots.ts'
-import { conceptId, slideRange, slug, words } from '../src/cards/words.ts'
+import { conceptId, slideRange, slug, words } from '../src/cards/model.ts'
 
 const QA_FIELDS = [
   'Front',

@@ -8,10 +8,10 @@
  */
 
 import type { Emit } from './commands.ts'
-import type { Card } from './cards/card.ts'
-import { cardFields } from './cards/fields.ts'
+import type { Card } from './cards/model.ts'
+import { cardFields } from './cards/model.ts'
 import { ROLE_SPECS } from './cards/roles.ts'
-import { slug, two } from './cards/words.ts'
+import { slug, two } from './cards/model.ts'
 import { paths, readCards, readJson, writeJson, type CourseFile } from './course.ts'
 import { EngineError } from './errors.ts'
 import type { NoteType, Ports, Store, TemplateFiles } from './ports.ts'

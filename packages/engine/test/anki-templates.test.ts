@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import type { Card } from '../src/cards/card.ts'
-import { cardFields } from '../src/cards/fields.ts'
+import type { Card } from '../src/cards/model.ts'
+import { cardFields } from '../src/cards/model.ts'
 import { ROLES } from '../src/cards/roles.ts'
 
 const ANKI_DIR = join(import.meta.dirname, '..', 'anki')

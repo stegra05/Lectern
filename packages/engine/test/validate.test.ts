@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ROLE_SPECS, type Draft } from '../src/cards/roles.ts'
-import { words as countWords } from '../src/cards/words.ts'
+import { words as countWords } from '../src/cards/model.ts'
 import {
   isYesNo,
   leansOnSlides,

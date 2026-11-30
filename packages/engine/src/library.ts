@@ -5,9 +5,9 @@
  * involved.
  */
 
-import type { Card } from './cards/card.ts'
+import type { Card } from './cards/model.ts'
 import type { Goal } from './cards/roles.ts'
-import { slug } from './cards/words.ts'
+import { slug } from './cards/model.ts'
 import {
   assignNumbers,
   inCourseOrder,
