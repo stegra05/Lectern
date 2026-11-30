@@ -7,7 +7,6 @@ import { lectureColour, plural, two } from '../../lecture.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { SlideThumb } from '../SlideThumb.tsx'
 import { CardEditor } from './CardEditor.tsx'
-import './panels.css'
 
 /** Plain names for the card roles of `design/cards/FIELDS.md`. */
 export const ROLE_NAMES: Record<string, string> = {

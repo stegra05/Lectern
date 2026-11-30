@@ -6,7 +6,6 @@ import { Icon } from '../ui/Icon.tsx'
 import { TitleBar } from '../ui/TitleBar.tsx'
 import { BottomBar } from './BottomBar.tsx'
 import { SidePanel } from './SidePanel.tsx'
-import './course.css'
 
 /**
  * The frame inside a course, the same before and after generation: title bar, the map edge to

@@ -5,7 +5,6 @@ import type { PhaseState, RunState } from '../../store.ts'
 import { currentPhase, useStore } from '../../store.ts'
 import { plural, two } from '../../lecture.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import './panels.css'
 
 /** What the engine is doing in each phase, in the words of the bar. */
 export const PHASE_NOW: Record<Phase, string> = {

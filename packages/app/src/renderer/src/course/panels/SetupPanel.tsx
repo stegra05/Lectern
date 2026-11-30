@@ -5,7 +5,6 @@ import { plural } from '../../lecture.ts'
 import { fromInput } from '../../picked.ts'
 import { Segmented } from '../../ui/Segmented.tsx'
 import { DeleteCourse } from './DeleteCourse.tsx'
-import './panels.css'
 
 /** What each goal makes, in one line, as the engine decides it. */
 const CONSEQUENCE: Record<Goal, string> = {

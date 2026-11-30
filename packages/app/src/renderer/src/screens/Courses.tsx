@@ -4,7 +4,6 @@ import { lectureColour, plural, two } from '../lecture.ts'
 import { useStore } from '../store.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { TitleBar } from '../ui/TitleBar.tsx'
-import './entry.css'
 
 /** The list of courses. Each one shows as a small version of its track. */
 export function Courses() {

@@ -4,7 +4,6 @@ import { lectureColour, two } from '../../lecture.ts'
 import { useStore } from '../../store.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { roleName } from './CardsPanel.tsx'
-import './editor.css'
 
 /** The kinds whose one-sentence answer carries a key term, as `design/cards/FIELDS.md` has it. */
 const KEYED = new Set(['definition', 'why', 'diagram'])

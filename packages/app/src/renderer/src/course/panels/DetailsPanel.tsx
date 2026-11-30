@@ -4,7 +4,6 @@ import { useStore } from '../../store.ts'
 import { euros, lectureColour, plural, two } from '../../lecture.ts'
 import { Segmented } from '../../ui/Segmented.tsx'
 import { DeleteCourse } from './DeleteCourse.tsx'
-import './panels.css'
 
 /** Course details: what Lectern decided and the deck, or the statistics. */
 export function DetailsPanel({ close }: { close: ReactNode }) {

@@ -5,7 +5,6 @@ import { euros, noun, plural, two } from '../lecture.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { subdeckCount } from './subdecks.ts'
 import { PHASE_NOW, timeLeft, useTick } from './panels/RunPanel.tsx'
-import './bar.css'
 
 /**
  * The estimate in words. The engine has already rounded it up to a coarse step in euros, so
