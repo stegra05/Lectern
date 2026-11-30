@@ -1,7 +1,7 @@
-/** How far one figure moves over repeated runs of the same variant. */
+/** Mean, sample standard deviation, min/max, and 95% believable difference over repeated runs. */
+
 export interface Spread {
   mean: number
-  /** The sample standard deviation. */
   sd: number
   min: number
   max: number
@@ -19,10 +19,4 @@ export function spread(values: number[]): Spread {
   }
 }
 
-/**
- * The smallest difference between two variants worth believing when each is the mean of `runs`
- * runs: twice the standard error of the difference, about 95 percent, if both spread by `sd`.
- */
-export function believable(sd: number, runs: number): number {
-  return 2 * sd * Math.sqrt(2 / runs)
-}
+export const believable = (sd: number, runs: number) => 2 * sd * Math.sqrt(2 / runs)
