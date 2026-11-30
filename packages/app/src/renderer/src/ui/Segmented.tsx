@@ -1,11 +1,8 @@
-import './controls.css'
-
 export interface Segment<T extends string> {
   value: T
   label: string
 }
 
-/** A two or three way switch, the system's segmented control. */
 export function Segmented<T extends string>({
   label,
   value,

@@ -5,9 +5,7 @@ import type { PhaseState, RunState } from '../../store.ts'
 import { currentPhase, useStore } from '../../store.ts'
 import { plural, two } from '../../lecture.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import './panels.css'
 
-/** What the engine is doing in each phase, in the words of the bar. */
 export const PHASE_NOW: Record<Phase, string> = {
   read: 'Reading your lectures',
   map: 'Finding the topics and concepts',
@@ -21,10 +19,6 @@ const GOAL_FOR: Record<Goal, string> = {
   top: 'For a top grade',
 }
 
-/**
- * Time left in the running phase, from its own pace: elapsed time times what remains over
- * what is done. Null when the phase has not counted anything yet, so nothing is guessed.
- */
 export function timeLeft(run: RunState): string | null {
   const phase = currentPhase(run)
   if (!phase) return null
@@ -35,7 +29,6 @@ export function timeLeft(run: RunState): string | null {
   return minutes <= 1 ? 'Less than a minute' : `About ${minutes} minutes`
 }
 
-/** Renders again every few seconds while `on`, so the time left keeps counting. */
 export function useTick(on: boolean): void {
   const [, setTick] = useState(0)
   useEffect(() => {
@@ -45,7 +38,6 @@ export function useTick(on: boolean): void {
   }, [on])
 }
 
-/** The engine's four phases as a checklist, or what went wrong and the fix. */
 export function RunPanel({ close }: { close: ReactNode }) {
   const course = useStore((s) => s.course)
   const run = useStore((s) => s.run)
@@ -66,9 +58,9 @@ export function RunPanel({ close }: { close: ReactNode }) {
           </div>
           {close}
         </div>
-        <div className="panel-body">
-          <div className="run-problem">
-            <span className="run-problem-head">
+        <div className="panel-body col">
+          <div className="run-problem col">
+            <span className="run-problem-head row">
               <Icon name="warning" size={14} stroke={1.6} />
               {failure.message}
             </span>
@@ -88,7 +80,6 @@ export function RunPanel({ close }: { close: ReactNode }) {
   const slides = course.pending.reduce((n, p) => n + p.slides, 0)
   const left = timeLeft(run)
   const phase = currentPhase(run)
-  // The lecture the engine is on, as the map names it.
   const on = course.pending.find((p) => p.number === run.lecture)
   const now = on ? `${two(on.number)} ${on.title}` : null
 
@@ -101,12 +92,12 @@ export function RunPanel({ close }: { close: ReactNode }) {
         </div>
         {close}
       </div>
-      <div className="panel-body">
+      <div className="panel-body col">
         <p>
           Lectern reads the whole course first, then writes the cards and checks each one against
           its slide.
         </p>
-        <ol className="panel-group run-steps" aria-label="What Lectern is doing">
+        <ol className="panel-group list surface run-steps" aria-label="What Lectern is doing">
           {PHASES.map((p) => (
             <Step
               key={p}
@@ -119,7 +110,7 @@ export function RunPanel({ close }: { close: ReactNode }) {
           ))}
         </ol>
         {left && phase && (
-          <section className="panel-section panel-section-rule run-left">
+          <section className="panel-section col panel-section-rule">
             <p className="panel-eyebrow">Time left for this step</p>
             <p className="run-left-value num">{left}</p>
           </section>
@@ -140,7 +131,6 @@ function Step({
   state: PhaseState
   lectures: number
   slides: number
-  /** The lecture this step is on, when the engine says so. */
   now: string | null
 }) {
   const { status, done, total } = state
@@ -185,7 +175,7 @@ function Step({
         {status === 'done' && <Icon name="check" size={12} stroke={2} />}
         {running && <i />}
       </span>
-      <span className="run-step-text">
+      <span className="run-step-text col flex1">
         <span className="run-step-title">
           <b>{title}</b>
           {phase === 'write' && counting && (

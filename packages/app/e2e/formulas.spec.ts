@@ -27,8 +27,7 @@ test('a formula card is typeset in the side panel, offline', async () => {
     await page.getByRole('button', { name: /^Affordable loss, \d+ cards?$/ }).click()
     await panel.getByRole('button', { name: 'Add your own card' }).click()
     await panel.getByLabel('Question').fill('What is the energy of a mass \\(m\\)?')
-    await panel.getByLabel('Answer').fill('Energy is \\[ E = mc^2 \\]')
-    await panel.getByLabel('Key term, in bold').fill('Energy')
+    await panel.getByLabel('Answer').fill('==Energy== is \\[ E = mc^2 \\]')
     await panel.getByRole('button', { name: 'Add card' }).click()
 
     const card = panel.getByRole('listitem').filter({ hasText: 'Yours' })

@@ -4,8 +4,8 @@
 | --------- | -------------------------------------------------------------------------------- |
 | **State** | decided, revised by measurement                                                  |
 | **Date**  | 2026-11-14 (interviews), 2026-11-15 (slide-by-slide reading, worth score)        |
-| **Code**  | `packages/engine/src/build.ts`, `mapper.ts`, `plan.ts`, `writer.ts`, `clash.ts`  |
-| **Steps** | [architecture, section 3](../architecture.md#3-the-pipeline-step-by-step)        |
+| **Code**  | `packages/engine/src/build.ts`, `mapper.ts`, `plan.ts`, `writer.ts`              |
+| **Steps** | [architecture, section 2](../architecture.md#2-pipeline-and-actors)              |
 
 > **In one breath.** Read every slide on its own, sort what it teaches into concepts and
 > facts, let code pick the facts worth most under the goal, fill one form per card, gate it,
@@ -17,22 +17,19 @@
    then read by the model on its own, with its picture, against the cached lecture. A set named
    on a slide stays one fact.
 2. **Map.** One call per lecture sorts the facts into topics and concepts. Code settles the
-   map and repairs it itself. A decision model then asks which kind each fact is. Nine kinds: definition, contrast, list,
-   sequence, formula, code, case, diagram, cause.
-3. **Worth.** A decision model scores every fact on four levels (not examinable, detail,
-   examinable, core). It orders, it never drops.
+   map and repairs it itself.
+3. **Worth.** Slide reading emits a 1 to 3 worth score inline per fact (`mapper.ts`).
 4. **Plan.** Code alone decides how many cards exist. The goal is cards per slide (pass 0.5,
-   good 1, top 1.8, the reference deck's density), shared over all lectures of one build.
-   Past exam answers first ([RFD 8](0008-past-exams.md)), then the facts worth most. The kind
-   of a fact and the preset pick the card type.
+   good 1, top 1.8, the reference deck's density), shared over all lectures of one build. Facts
+   are planned as `qa` or `cloze` cards.
 5. **Fill.** One form per planned card, up to three cards of one concept in a call, the whole
    lecture's text as cached context plus the pictures of the cards' own slides, one example of
-   each card type from the preset. Key terms exactly as on the slides, the sentence reworded,
+   each card kind from the preset. Key terms exactly as on the slides, the sentence reworded,
    in the language of the slides.
 6. **Gate.** Hard limits, then "leans on slides" and "says nothing" rules, then the
-   organisation check ([RFD 5](0005-decision-models.md)). A card too
-   long is split into two or three atomic cards. Others are repaired with the full list of
-   problems, at most twice. What still fails is dropped and listed with its reason.
+   organisation check ([RFD 5](0005-decision-models.md)). Cards that fail are repaired with
+   the full list of problems, at most twice. What still fails is dropped and listed with its
+   reason.
 7. **End.** Identical questions are dropped by code, against every card of the course so far.
    An existing card is never the one dropped. No rewriting pass.
 8. **Save.** Steps 1 to 4 run over all lectures of the build, since the plan needs every map.

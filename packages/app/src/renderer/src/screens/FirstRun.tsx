@@ -3,13 +3,8 @@ import type { Failure } from '../store.ts'
 import { useStore } from '../store.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { TitleBar } from '../ui/TitleBar.tsx'
-import { MiniTrack } from './Courses.tsx'
-import './entry.css'
+import { LectureStrip } from './Courses.tsx'
 
-/** The emblem above the welcome: a course of five lectures, the shape every course takes. */
-const EMBLEM = [1, 2, 3, 4, 5]
-
-/** Shown once, while no key is stored: what Lectern does, then the key. */
 export function FirstRun() {
   const saveKey = useStore((s) => s.saveKey)
   const openCourses = useStore((s) => s.openCourses)
@@ -34,14 +29,12 @@ export function FirstRun() {
   }
 
   return (
-    <div className="entry">
+    <div className="entry col">
       <TitleBar centre={<span className="entry-wintitle">Lectern</span>} />
       <main className="entry-scroll">
         <div className="first-wrap">
-          <form className="first" onSubmit={(event) => void submit(event)} noValidate>
-            <div className="first-emblem">
-              <MiniTrack lectures={EMBLEM} pending={[]} perRow={5} animate />
-            </div>
+          <form className="first col" onSubmit={(event) => void submit(event)} noValidate>
+            <LectureStrip lectures={[1, 2, 3, 4, 5]} pending={[]} />
             <h1 className="t-title">Welcome to Lectern</h1>
             <p className="first-lede">
               State your goal for a course once. Lectern turns your lecture slides into one Anki
@@ -49,12 +42,12 @@ export function FirstRun() {
               reading every card.
             </p>
 
-            <section className="first-section">
+            <section className="first-section col">
               <label htmlFor="first-key" className="entry-label">
                 Your OpenAI key
               </label>
-              <div className="group">
-                <div className="first-key">
+              <div className="surface">
+                <div className="first-key row">
                   <Icon name="key" size={14} />
                   <input
                     id="first-key"
@@ -89,16 +82,15 @@ export function FirstRun() {
                 </div>
               ) : (
                 <p id="first-key-help" className="entry-note">
-                  The key lets Lectern use OpenAI with your own account, and OpenAI bills you
-                  directly. Create one at <b className="mono">platform.openai.com</b> under API keys
-                  and paste it here. It stays on this computer, in the system's protected storage.
+                  Create an API key at <b className="mono">platform.openai.com</b> and paste it
+                  here. It stays on this computer in protected storage.
                 </p>
               )}
             </section>
 
-            <div className="first-actions">
+            <div className="first-actions row">
               {checking && (
-                <span className="first-busy" role="status">
+                <span className="first-busy row muted" role="status">
                   <span className="entry-spinner" aria-hidden="true" />
                   Checking the key with OpenAI
                 </span>

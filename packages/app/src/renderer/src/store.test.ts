@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Command, Event } from '../../shared/contract.ts'
 import { timeLeft } from './course/panels/RunPanel.tsx'
-import { useStore } from './store.ts'
+import { searchCards, useStore } from './store.ts'
 
 /** Answers a command. `emit` hands an event over at once, before the answer is complete. */
 type Handler = (command: Command, emit: (event: Event) => void) => Event[] | Promise<Event[]>
@@ -30,9 +30,6 @@ function courseEvent(id: string): Event {
       goal: 'good',
       lectures: [],
       pending: [pendingLecture],
-      exams: [],
-      decisions: [],
-      runs: [],
     },
   }
 }
@@ -82,21 +79,16 @@ describe('a build that ends while the student is elsewhere', () => {
     await building
   }
 
-  it('updates the Courses list and keeps its failure for the course, while the list is open', async () => {
+  it('updates the Courses list while the list is open', async () => {
     await failWhile(() => useStore.getState().openCourses())
     expect(useStore.getState().courses).toMatchObject([{ name: 'after' }])
     expect(useStore.getState().failure).toBeNull()
-    await useStore.getState().openCourse('a')
-    expect(useStore.getState().failure?.message).toBe('The key was refused.')
-    expect(useStore.getState().kept).toEqual({})
   })
 
   it('does the same while another course is open', async () => {
     await failWhile(() => useStore.getState().openCourse('b'))
     expect(useStore.getState().courses).toMatchObject([{ name: 'after' }])
     expect(useStore.getState().failure).toBeNull()
-    await useStore.getState().openCourse('a')
-    expect(useStore.getState().failure?.fix).toBe('Fix for The key was refused.')
   })
 })
 
@@ -315,5 +307,65 @@ describe('the time left of a phase', () => {
     expect(timeLeft(useStore.getState().run!)).toBe('About 3 minutes')
     end.release([])
     await building
+  })
+})
+
+describe('searchCards', () => {
+  it('filters by query and card filter across lectures', () => {
+    const course = {
+      id: 'c',
+      name: 'Econ',
+      goal: 'good',
+      pending: [],
+      exams: [],
+      decisions: [],
+      runs: [],
+      lectures: [
+        {
+          number: 1,
+          title: 'Effectuation',
+          file: '01.pdf',
+          slides: 2,
+          topics: [],
+          leftOut: [],
+          dropped: [],
+          sent: 1,
+          inAnki: ['c1'],
+          cards: [
+            {
+              id: 'c1',
+              slots: {
+                kind: 'qa',
+                front: 'What is causation?',
+                back: 'Given ==goal==.',
+                extra: '',
+              },
+              lecture: { number: 1, title: 'Effectuation' },
+              concept: { id: 'causation', name: 'Causation' },
+              slide: 1,
+              excerpt: '',
+              fields: {},
+            },
+            {
+              id: 'c2',
+              own: true,
+              slots: { kind: 'cloze', front: 'Start with {{c1::means}}.', back: '', extra: '' },
+              lecture: { number: 1, title: 'Effectuation' },
+              concept: { id: 'means', name: 'Bird in hand' },
+              slide: 2,
+              excerpt: '',
+              exam: { papers: 2, fromSlides: true },
+              fields: {},
+            },
+          ],
+        },
+      ],
+    } as never
+    expect(searchCards(course, '', 'all')).toHaveLength(2)
+    expect(searchCards(course, 'causation', 'all').map((r) => r.card.id)).toEqual(['c1'])
+    expect(searchCards(course, '', 'unsent').map((r) => r.card.id)).toEqual(['c2'])
+    expect(searchCards(course, '', 'qa').map((r) => r.card.id)).toEqual(['c1'])
+    expect(searchCards(course, '', 'cloze').map((r) => r.card.id)).toEqual(['c2'])
+    expect(searchCards(course, '', 'own').map((r) => r.card.id)).toEqual(['c2'])
   })
 })

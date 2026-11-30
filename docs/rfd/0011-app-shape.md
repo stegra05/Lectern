@@ -8,8 +8,8 @@
 | **Canvas**| [Direction v2](https://claude.ai/artifact/E4ZxyLc4DdB7HK3CgoQ1XE), the source of truth for screens |
 
 > **In one breath.** It looks like a native app on each system, colour lives in the content,
-> the course is a winding track of coloured lectures, a lecture opens as rings, and one side
-> panel holds every detail.
+> the course is a grid of coloured lectures with instant `Cmd/Ctrl+K` search, a lecture opens
+> as a readable topic and concept outline, and one side panel holds every detail.
 
 ## Decision
 
@@ -22,8 +22,7 @@
 - **A lecture is rings**: the lecture at the centre, topics on an inner ring, concepts on an
   outer ring. A node shows its name and opens its cards. The map is for finding, not studying.
 - **A slim bottom bar that never grows, and one side panel on the right** for all details: the
-  cards of a selection, course details (Decisions, Statistics), the setup before a run, the
-  phases during it. When the panel opens, the map slides. It never reshuffles.
+  cards of a selection, course setup and details (`CoursePanel`), and the phases during a run.
 - **Files go straight onto the track.** No separate files screen.
 - **The run** shows the engine's real phases and the map growing. Not a per-lecture ledger,
   because the engine reads the whole course before it writes.

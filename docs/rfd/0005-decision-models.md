@@ -1,22 +1,22 @@
-# RFD 5 · Decision models judge, and only measured checks act
+# RFD 5 · Decision models retired in favour of inline scoring and deterministic checks
 
-|           |                                                                   |
-| --------- | ----------------------------------------------------------------- |
-| **State** | decided                                                           |
-| **Date**  | 2026-11-14, checks cut 2026-11-16, sort measured again 2026-11-17    |
-| **Code**  | `packages/engine/src/decide.ts`, `adapters/openai.ts`             |
+|           |                                                                                  |
+| --------- | -------------------------------------------------------------------------------- |
+| **State** | superseded                                                                       |
+| **Date**  | 2026-11-14, checks cut 2026-11-16, sort deterministic 2026-11-17, retired lean-v3 |
+| **Code**  | `packages/engine/src/mapper.ts`, `packages/engine/src/cards/validate.ts`, `sort.ts` |
 
-> **In one breath.** Every yes-or-no question goes to a cheap decision model, but nobody knows
-> how accurate it is. A check runs only with a measured threshold, and then it acts.
+> **In one breath.** The separate `DecisionsPort` and `POST /v1/decisions` adapter are retired:
+> slide reading (`askSlide` in `mapper.ts`) emits each fact's `worth` (1 to 3) inline, file
+> sorting (`sort.ts`) is deterministic, and course-logistics rejection runs in `validateSlots`.
 
 ## Decision
 
-- **Closed questions go to a decision model**: kind of fact, worth of a fact, organisation, and
-  the kind of an added file, unless its name already keeps it out (see below).
+- **Closed questions go to a decision model**: worth of a fact and organisation.
   OpenAI's `POST /v1/decisions` on `gpt-6-luna` (GA since 2026-10-22; the SDK documents 1 to
   200 questions per request, so the adapter sends 200). Google's `gemini-decision-1` exists
-  but has no adapter. Neither returns explanations or publishes accuracy. About 2,000
-  decisions for a course cost two to three cents.
+  but has no adapter. Neither returns explanations or publishes accuracy. Added files are
+  sorted deterministically in `sort.ts` (`classifyFile`) without model calls.
 - **The input is as small as the question.** A card alone for the organisation check, one fact
   alone for its worth.
 - **A check runs only with a measured threshold, and it acts.** A strong model labels a few

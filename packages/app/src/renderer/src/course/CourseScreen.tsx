@@ -1,17 +1,12 @@
 import { useEffect, useState, type DragEvent } from 'react'
-import { CourseMap } from '../map/CourseMap.tsx'
 import { fromDrop } from '../picked.ts'
 import { useStore } from '../store.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { TitleBar } from '../ui/TitleBar.tsx'
 import { BottomBar } from './BottomBar.tsx'
+import { CourseWorkspace } from './CourseWorkspace.tsx'
 import { SidePanel } from './SidePanel.tsx'
-import './course.css'
 
-/**
- * The frame inside a course, the same before and after generation: title bar, the map edge to
- * edge, the slim bar at the bottom and the one side panel. PDFs, or folders of them, can be dropped anywhere on it.
- */
 export function CourseScreen() {
   const course = useStore((s) => s.course)
   const openCourses = useStore((s) => s.openCourses)
@@ -20,7 +15,6 @@ export function CourseScreen() {
   const busy = useStore((s) => s.run !== null || s.sending !== null || s.adding !== null)
   const [dropping, setDropping] = useState(false)
 
-  // Escape cancels the open form, and with none open closes the panel, as the close button does.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return
@@ -46,19 +40,16 @@ export function CourseScreen() {
         setDropping(true)
       }}
       onDragLeave={(event) => {
-        // Moving between children keeps the veil; leaving the screen or the window (no related
-        // target) hides it, and so does Esc, which fires the same event.
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropping(false)
       }}
       onDrop={(event) => {
         if (busy || !hasFiles(event)) return
         event.preventDefault()
         setDropping(false)
-        // A folder that cannot be read adds nothing.
         void fromDrop(event.dataTransfer).then(addFiles, () => {})
       }}
     >
-      <CourseMap />
+      <CourseWorkspace />
       <TitleBar
         left={
           <nav aria-label="Location" style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -68,7 +59,7 @@ export function CourseScreen() {
             <span className="crumb-sep">
               <Icon name="chevronRight" size={11} stroke={1.7} />
             </span>
-            <b className="crumb-here">{course.name}</b>
+            <b className="crumb-here clip">{course.name}</b>
           </nav>
         }
         right={
@@ -81,12 +72,10 @@ export function CourseScreen() {
       <BottomBar />
       {dropping && (
         <div className="drop-veil" aria-hidden="true">
-          <div className="drop-veil-card material">
+          <div className="drop-veil-card col material">
             <Icon name="doc" size={20} stroke={1.3} />
             <b>Drop your lecture PDFs or their folder</b>
-            <span className="t-secondary">
-              One PDF per lecture. They join the track in course order.
-            </span>
+            <span className="t-secondary">One PDF per lecture. They join the course in order.</span>
           </div>
         </div>
       )}

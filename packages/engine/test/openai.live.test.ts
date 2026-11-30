@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { openaiDecisions, openaiModel } from '../src/adapters/openai.ts'
+import { openaiModel } from '../src/adapters/openai.ts'
 import { replySchema } from '../src/ask.ts'
 import type { Usage } from '../src/ports.ts'
 
@@ -30,31 +30,6 @@ describe.skipIf(!process.env.LECTERN_LIVE)('OpenAI adapters, live', () => {
     expect(schema.parse(reply).question.length).toBeGreaterThan(0)
     expect(usages[0]!.inputTokens).toBeGreaterThan(0)
     expect(usages[0]!.outputTokens).toBeGreaterThan(0)
-    expect(usages[0]!.costUsd).toBeGreaterThan(0)
-  }, 60_000)
-
-  it('the decision model answers a predicate and a choice about one shared input', async () => {
-    const usages: Usage[] = []
-    const answers = await openaiDecisions().decide({
-      onUsage: (usage) => usages.push(usage),
-      context: slide,
-      images: [],
-      questions: [
-        {
-          type: 'predicate',
-          statement:
-            'This slide supports this flashcard. Question: What is risk? Answer: A calculable outcome.',
-        },
-        {
-          type: 'choice',
-          ask: 'What kind of slide is slide 1?',
-          choices: ['title', 'agenda', 'content'],
-        },
-      ],
-    })
-    expect(answers).toHaveLength(2)
-    expect(answers[0]).toMatchObject({ type: 'predicate' })
-    expect(answers[1]).toMatchObject({ type: 'choice', choice: 'content' })
     expect(usages[0]!.costUsd).toBeGreaterThan(0)
   }, 60_000)
 })

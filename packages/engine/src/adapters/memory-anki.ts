@@ -2,21 +2,14 @@ import { ankiNotOpen, EngineError } from '../errors.ts'
 import type { AnkiPort, Note, NoteType } from '../ports.ts'
 
 export interface MemoryAnki extends AnkiPort {
-  /** False behaves like Anki being closed: every call fails. */
   open: boolean
-  /** True makes every call take effect and then fail as a timeout does: Anki may still finish what it was asked. */
   answersLost: boolean
   readonly types: Map<string, NoteType>
   readonly decks: Set<string>
-  /** File name to base64. */
   readonly media: Map<string, string>
   readonly notes: (Note & { id: number })[]
 }
 
-/**
- * An Anki that lives in memory and refuses what the real one refuses: a note for a note type,
- * a field or a deck it does not have. For tests, and for the app when it runs offline.
- */
 export function memoryAnki(): MemoryAnki {
   const types = new Map<string, NoteType>()
   const decks = new Set<string>(['Default'])
@@ -29,18 +22,16 @@ export function memoryAnki(): MemoryAnki {
     if (!type) throw new Error(`model was not found: ${name}`)
     return type
   }
-  /** Every call answers like the add-on does: later, and not at all while Anki is closed. */
   const answer = <T>(work: () => T): Promise<T> =>
     anki.open
       ? Promise.resolve()
           .then(work)
           .then((result) => {
-            if (anki.answersLost) {
+            if (anki.answersLost)
               throw new EngineError(
                 'Anki did not answer.',
                 'Close any open window or dialog in Anki, then try again.',
               )
-            }
             return result
           })
       : Promise.reject(ankiNotOpen())
@@ -67,11 +58,9 @@ export function memoryAnki(): MemoryAnki {
       }),
     deckNames: () => answer(() => [...decks]),
     createDeck: (name) =>
-      answer(() => {
-        // Anki creates the parents of a subdeck with it.
-        name.split('::').forEach((_, i, parts) => decks.add(parts.slice(0, i + 1).join('::')))
-      }),
-    // As Anki 26 does: the file is written under its name in lowercase.
+      answer(() =>
+        name.split('::').forEach((_, i, parts) => decks.add(parts.slice(0, i + 1).join('::'))),
+      ),
     storeMedia: (name, data) => answer(() => void media.set(name.toLowerCase(), data)),
     updateNote: (id, fields) =>
       answer(() => {

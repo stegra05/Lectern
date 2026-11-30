@@ -12,8 +12,7 @@
     "package": "electron-vite build && electron-builder --publish never",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:e2e": "electron-vite build && playwright test",
-    "shots": "electron-vite build && LECTERN_SHOTS=out/shots playwright test shots"
+    "test:e2e": "electron-vite build && playwright test"
   },
   "dependencies": {
     "@napi-rs/canvas": "^1.0.2",

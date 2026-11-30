@@ -1,12 +1,8 @@
-/** Line icons on a 16 unit grid, drawn in the current text colour. */
-
 const PATHS = {
   chevronRight: ['M6 3.5 10.5 8 6 12.5'],
   chevronLeft: ['M10 3.5 5.5 8 10 12.5'],
-  minus: ['M3.5 8h9'],
   plus: ['M8 3.5v9', 'M3.5 8h9'],
   pencil: ['M10.6 3.2l2.2 2.2-6.9 6.9-2.7.5.5-2.7z', 'M9.4 4.4l2.2 2.2'],
-  fit: ['M2.75 6V2.75H6', 'M10 2.75h3.25V6', 'M13.25 10v3.25H10', 'M6 13.25H2.75V10'],
   close: ['M4.5 4.5l7 7', 'M11.5 4.5l-7 7'],
   check: ['M3.5 8.5l3 3 6-7'],
   panel: ['M2.5 3.5h11v9h-11z', 'M9.5 3.5v9'],
@@ -21,10 +17,9 @@ const PATHS = {
     'M11.4 4.6l1.5 1.5',
     'M9.6 6.4l1.2 1.2',
   ],
-  card: ['M2.5 3.5h11v9h-11z', 'M5 6.5h6', 'M5 9h3.5'],
-  info: ['M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z', 'M8 7.3v3.6', 'M8 5.1v.01'],
   doc: ['M4 2.5h5.5L12 5v8.5H4z', 'M9.5 2.5V5H12'],
   warning: ['M8 2.8 14 13H2z', 'M8 6.5v2.3', 'M8 11v.01'],
+  search: ['M7 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10z', 'M10.7 10.7 14 14'],
 } as const
 
 export type IconName = keyof typeof PATHS

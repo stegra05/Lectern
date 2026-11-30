@@ -83,8 +83,10 @@ test('a new course to a changed card, with the keyboard only', async () => {
     ).toBeFocused()
   })
 
-  await test.step('Escape closes the panel', async () => {
+  await test.step('Escape closes the panel and Cmd/Ctrl+K focuses search', async () => {
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(page.getByLabel('Search cards')).toBeFocused()
   })
 })

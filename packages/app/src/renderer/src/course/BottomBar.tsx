@@ -5,12 +5,7 @@ import { euros, noun, plural, two } from '../lecture.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { subdeckCount } from './subdecks.ts'
 import { PHASE_NOW, timeLeft, useTick } from './panels/RunPanel.tsx'
-import './bar.css'
 
-/**
- * The estimate in words. The engine has already rounded it up to a coarse step in euros, so
- * small amounts read as cents and nothing pretends to be exact.
- */
 export function estimateText(eur: number): string {
   if (eur <= 0) return 'No cost'
   if (eur <= 0.05) return 'Under 5 cents'
@@ -18,10 +13,6 @@ export function estimateText(eur: number): string {
   return `About ${euros(eur)}`
 }
 
-/**
- * The slim bar at the bottom: where the course stands, the quiet "Details" button and the one
- * primary action of the moment. It never grows: every status fits in two lines.
- */
 export function BottomBar() {
   const course = useStore((s) => s.course)
   const run = useStore((s) => s.run)
@@ -34,17 +25,13 @@ export function BottomBar() {
   const adding = useStore((s) => s.adding)
   const send = useStore((s) => s.send)
   const openPanel = useStore((s) => s.openPanel)
-  const openDetails = useStore((s) => s.openDetails)
   const closePanel = useStore((s) => s.closePanel)
   useTick(run !== null)
-
   if (!course) return null
-  const stage = stageOf(course, run)
 
-  // The panel that fits the stage. An empty course has its details: the goal, and deleting it.
-  const fitting: Panel = { empty: 'details', setup: 'setup', running: 'run', ready: 'details' }[
-    stage
-  ] as Panel
+  const stage = stageOf(course, run)
+  const fitting = ({ empty: 'course', setup: 'course', running: 'run', ready: 'course' }[stage] ??
+    null) as Panel
   const pressed = fitting !== null && panel === fitting
 
   let status: ReactNode
@@ -52,12 +39,7 @@ export function BottomBar() {
   let aside: string | null = null
 
   if (adding === course.id) {
-    status = (
-      <Lines
-        first="Looking at your files"
-        second="I read the first pages of each to find the lectures and past exams."
-      />
-    )
+    status = <Lines first="Looking at your files" second="Sorting lectures and past exams." />
   } else if (stage === 'empty') {
     status = (
       <Lines first="No lectures yet" second="Drop your lecture PDFs or the course folder here." />
@@ -108,8 +90,6 @@ export function BottomBar() {
         second={left ? `${left} left. Nothing to decide here.` : 'Nothing to decide here.'}
       />
     )
-    // The primary action keeps its place, so the second click of a double click lands on it
-    // and not on Details, which would close the run panel.
     action = (
       <button type="button" className="btn btn-primary" disabled>
         Working
@@ -145,7 +125,6 @@ export function BottomBar() {
             </>
           }
           second="Open Anki and study. Add the next lecture here when it arrives."
-          counts
         />
       )
     } else {
@@ -154,13 +133,11 @@ export function BottomBar() {
           <Lines
             first={counts}
             second="Click a lecture to read its cards. They are not in Anki yet."
-            counts
           />
         ) : (
           <Lines
             first={counts}
             second={`Nothing already in Anki changes. Your ${plural(made - unsent, 'card')} there keep their progress.`}
-            counts
           />
         )
       action = (
@@ -171,54 +148,47 @@ export function BottomBar() {
     }
   }
 
-  // A problem outside a run replaces the status, with its fix underneath.
   const problem = failure ?? addProblem
   if (problem && stage !== 'running') {
     status = (
-      <span className="bar-lines">
-        <span className="bar-first bar-problem">
+      <span className="bar-lines col">
+        <span className="bar-first row bar-problem">
           <Icon name="warning" size={13} stroke={1.6} />
-          <span className="bar-clip">{problem.message}</span>
+          <span className="clip">{problem.message}</span>
         </span>
-        <span className="bar-second">{problem.fix}</span>
+        <span className="clip muted">{problem.fix}</span>
       </span>
     )
   }
 
   return (
-    <section className="bar material" aria-label="Status">
-      <div className="bar-status" role="status">
+    <section className="bar row material" aria-label="Status">
+      <div className="flex1" role="status">
         {status}
       </div>
       {fitting && (
         <button
           type="button"
-          className="bar-details"
+          className="btn btn-quiet bar-details"
           aria-pressed={pressed}
           aria-controls="side-panel"
-          onClick={() => {
-            if (pressed) closePanel()
-            else if (fitting === 'details') openDetails()
-            else openPanel(fitting)
-          }}
+          onClick={() => (pressed ? closePanel() : openPanel(fitting))}
         >
           <Icon name="panel" size={14} stroke={1.4} />
           Details
         </button>
       )}
-      {aside && <span className="bar-aside num">{aside}</span>}
+      {aside && <span className="bar-aside muted num">{aside}</span>}
       {action}
     </section>
   )
 }
 
-function Lines({ first, second, counts }: { first: ReactNode; second: string; counts?: boolean }) {
-  return (
-    <span className="bar-lines">
-      <span className={counts ? 'bar-first bar-counts num' : 'bar-first'}>
-        <span className="bar-clip">{first}</span>
-      </span>
-      <span className="bar-second">{second}</span>
+const Lines = ({ first, second }: { first: ReactNode; second: string }) => (
+  <span className="bar-lines col">
+    <span className="bar-first row num">
+      <span className="clip">{first}</span>
     </span>
-  )
-}
+    <span className="clip muted">{second}</span>
+  </span>
+)
