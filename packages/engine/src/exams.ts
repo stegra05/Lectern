@@ -1,50 +1,58 @@
-/**
- * Past exams as questions the cards answer. The model reads each paper into its questions,
- * sorts the questions of all papers into families of the same question, places each family in
- * a lecture of the build, and writes the answer as a fact of that lecture. The answer comes
- * from the lecture's slides where they hold it, otherwise from what the model knows, and the
- * fact says which.
- *
- * Why: measured on 2026-11-15 on Entrepreneurship, 47 of the 52 questions of the four newest
- * papers repeat an older question almost word for word, and even every fact read from the
- * slides answered only 20 of them: the slides imply reasons and relations an exam asks for, or
- * leave out the cases. As weights on facts read from the slides, past exams changed nothing.
- */
+/** Past exam paper extraction, question family clustering, and lecture-context answering. */
 
 import { z } from 'zod'
 import type { AskModel } from './ask.ts'
 import { SYSTEM } from './mapper.ts'
 
-/** One question of one past paper. */
 export interface ExamQuestion {
-  /** The paper, as its file is named, without the extension. */
   paper: string
-  /** The number of the question as the paper gives it, such as "3" or "2b". */
   number: string
-  /** The question as a student reads it, with the options of a multiple choice question. */
   text: string
 }
 
-/** The course's past papers, read once each: `exams.json` in the course folder. */
 export interface ExamsFile {
   papers: { file: string; questions: ExamQuestion[] }[]
+}
+
+export interface Family {
+  question: string
+  papers: number
+  lecture: number
+  concept: string
 }
 
 const QuestionsSchema = z.object({
   questions: z.array(z.object({ number: z.string(), text: z.string() })),
 })
+const FamiliesSchema = z.object({
+  families: z.array(
+    z.object({
+      question: z.string(),
+      members: z.array(z.string()),
+      lecture: z.number(),
+      concept: z.string(),
+    }),
+  ),
+})
+const AnswerSchema = z.object({
+  answer: z.string(),
+  items: z.number(),
+  slide: z.number(),
+  fromSlides: z.boolean(),
+})
+export type Answer = z.infer<typeof AnswerSchema>
 
-export function questionsPrompt(): string {
-  return [
+export const questionId = (i: number) => `Q${i + 1}`
+
+export const questionsPrompt = () =>
+  [
     'This is a past exam paper of the course. List every question a student must answer.',
     '- number: the number of the question as the paper gives it, such as "3" or "2b".',
     '- text: the question in full, in one line. A multiple choice question with its options. A',
     '  question about a case or a text keeps what the student needs of it, in a few words.',
     'Leave out instructions, the cover page, point tables and blank answer space.',
   ].join('\n')
-}
 
-/** One paper, from the text of its pages. */
 export async function askQuestions(
   ask: AskModel,
   paper: string,
@@ -64,30 +72,6 @@ export async function askQuestions(
   )
   return reply.questions.map((q) => ({ paper, number: q.number.trim(), text: q.text.trim() }))
 }
-
-const FamiliesSchema = z.object({
-  families: z.array(
-    z.object({
-      question: z.string(),
-      members: z.array(z.string()),
-      lecture: z.number(),
-      concept: z.string(),
-    }),
-  ),
-})
-
-/** Questions that ask the same thing, placed in a lecture and a concept. */
-export interface Family {
-  /** The question in the words the papers use most. */
-  question: string
-  /** How many papers asked it. */
-  papers: number
-  lecture: number
-  concept: string
-}
-
-/** Short ids for the questions in one prompt. */
-export const questionId = (i: number) => `Q${i + 1}`
 
 export function familiesPrompt(
   questions: ExamQuestion[],
@@ -112,7 +96,6 @@ export function familiesPrompt(
   ].join('\n')
 }
 
-/** The families of all questions, each placed in one of the given lectures. */
 export async function askFamilies(
   ask: AskModel,
   questions: ExamQuestion[],
@@ -126,7 +109,6 @@ export async function askFamilies(
       images: [],
       prompt: familiesPrompt(questions, lectures),
       effort: 'medium',
-      // Every exam answer and the plan wait for this one call.
       fast: true,
     },
     FamiliesSchema,
@@ -137,11 +119,10 @@ export async function askFamilies(
       .map((id) => questions[Number(/^Q(\d+)\b/.exec(id.trim())?.[1]) - 1])
       .filter((q) => q !== undefined)
     if (members.length === 0 || !known.has(family.lecture)) return []
-    const papers = new Set(members.map((q) => q.paper)).size
     return [
       {
         question: family.question.trim(),
-        papers,
+        papers: new Set(members.map((q) => q.paper)).size,
         lecture: family.lecture,
         concept: family.concept.trim(),
       },
@@ -149,17 +130,8 @@ export async function askFamilies(
   })
 }
 
-const AnswerSchema = z.object({
-  answer: z.string(),
-  items: z.number(),
-  slide: z.number(),
-  fromSlides: z.boolean(),
-})
-
-export type Answer = z.infer<typeof AnswerSchema>
-
-export function answerPrompt(family: Family): string {
-  return [
+export const answerPrompt = (family: Family) =>
+  [
     `A question past exams of this course asked, in ${family.papers === 1 ? 'one paper' : `${family.papers} papers`}:`,
     family.question,
     `It is about: ${family.concept}`,
@@ -174,22 +146,13 @@ export function answerPrompt(family: Family): string {
     '- When the slides do not hold the answer, answer from what you know of the subject, set',
     '  fromSlides to false and slide to 0.',
   ].join('\n')
-}
 
-/** The answer to one family, with the lecture of its family as context. */
-export function askAnswer(
+export const askAnswer = (
   ask: AskModel,
   lecture: { context: string; images: { slide: number; png: string }[] },
   family: Family,
-): Promise<Answer> {
-  return ask(
-    {
-      task: 'fill',
-      system: SYSTEM,
-      ...lecture,
-      prompt: answerPrompt(family),
-      effort: 'low',
-    },
+): Promise<Answer> =>
+  ask(
+    { task: 'fill', system: SYSTEM, ...lecture, prompt: answerPrompt(family), effort: 'low' },
     AnswerSchema,
   )
-}
