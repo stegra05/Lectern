@@ -1,16 +1,18 @@
 import type { ReactNode } from 'react'
-import type { Panel } from '../store.ts'
-import { cardCount, conceptCount, currentPhase, stageOf, unsentCount, useStore } from '../store.ts'
+import {
+  cardCount,
+  conceptCount,
+  currentPhase,
+  stageOf,
+  unsentCount,
+  useStore,
+  type Panel,
+} from '../store.ts'
 import { euros, noun, plural, two } from '../lecture.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { subdeckCount } from './subdecks.ts'
 import { PHASE_NOW, timeLeft, useTick } from './panels/RunPanel.tsx'
-import './bar.css'
 
-/**
- * The estimate in words. The engine has already rounded it up to a coarse step in euros, so
- * small amounts read as cents and nothing pretends to be exact.
- */
 export function estimateText(eur: number): string {
   if (eur <= 0) return 'No cost'
   if (eur <= 0.05) return 'Under 5 cents'
@@ -18,10 +20,6 @@ export function estimateText(eur: number): string {
   return `About ${euros(eur)}`
 }
 
-/**
- * The slim bar at the bottom: where the course stands, the quiet "Details" button and the one
- * primary action of the moment. It never grows: every status fits in two lines.
- */
 export function BottomBar() {
   const course = useStore((s) => s.course)
   const run = useStore((s) => s.run)
@@ -40,8 +38,6 @@ export function BottomBar() {
 
   if (!course) return null
   const stage = stageOf(course, run)
-
-  // The panel that fits the stage. An empty course has its details: the goal, and deleting it.
   const fitting: Panel = { empty: 'details', setup: 'setup', running: 'run', ready: 'details' }[
     stage
   ] as Panel
@@ -108,8 +104,6 @@ export function BottomBar() {
         second={left ? `${left} left. Nothing to decide here.` : 'Nothing to decide here.'}
       />
     )
-    // The primary action keeps its place, so the second click of a double click lands on it
-    // and not on Details, which would close the run panel.
     action = (
       <button type="button" className="btn btn-primary" disabled>
         Working
@@ -171,7 +165,6 @@ export function BottomBar() {
     }
   }
 
-  // A problem outside a run replaces the status, with its fix underneath.
   const problem = failure ?? addProblem
   if (problem && stage !== 'running') {
     status = (
@@ -196,11 +189,9 @@ export function BottomBar() {
           className="bar-details"
           aria-pressed={pressed}
           aria-controls="side-panel"
-          onClick={() => {
-            if (pressed) closePanel()
-            else if (fitting === 'details') openDetails()
-            else openPanel(fitting)
-          }}
+          onClick={() =>
+            pressed ? closePanel() : fitting === 'details' ? openDetails() : openPanel(fitting)
+          }
         >
           <Icon name="panel" size={14} stroke={1.4} />
           Details
@@ -212,13 +203,19 @@ export function BottomBar() {
   )
 }
 
-function Lines({ first, second, counts }: { first: ReactNode; second: string; counts?: boolean }) {
-  return (
-    <span className="bar-lines">
-      <span className={counts ? 'bar-first bar-counts num' : 'bar-first'}>
-        <span className="bar-clip">{first}</span>
-      </span>
-      <span className="bar-second">{second}</span>
+const Lines = ({
+  first,
+  second,
+  counts,
+}: {
+  first: ReactNode
+  second: string
+  counts?: boolean
+}) => (
+  <span className="bar-lines">
+    <span className={counts ? 'bar-first bar-counts num' : 'bar-first'}>
+      <span className="bar-clip">{first}</span>
     </span>
-  )
-}
+    <span className="bar-second">{second}</span>
+  </span>
+)

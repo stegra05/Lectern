@@ -2,7 +2,6 @@
 
 :root {
   color-scheme: light dark;
-
   --ground: #efeff2;
   --group: #ffffff;
   --material: rgba(250, 250, 252, 0.82);
@@ -34,8 +33,6 @@
   --shadow-control: 0 0 0 0.5px rgba(0, 0, 0, 0.12), 0 1px 2px rgba(0, 0, 0, 0.1);
   --segment-on: #ffffff;
   --sidebar: #e6e6ea;
-
-  /* The colour a lecture owns. Numerals on these fills are always --on-lecture. */
   --on-lecture: #1d1d1f;
   --lec-1: #ffc629;
   --lec-2: #ff7a33;
@@ -49,14 +46,11 @@
   --lec-10: #7b93ff;
   --lec-11: #ddb3ff;
   --lec-12: #e8c39e;
-
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-
   --r-control: 8px;
   --r-group: 12px;
   --r-panel: 14px;
-
   --titlebar-h: 38px;
   --bar-h: 56px;
   --panel-w: 344px;
@@ -89,26 +83,24 @@
     --grid-dot: rgba(255, 255, 255, 0.06);
     --dot-stroke: rgba(0, 0, 0, 0.35);
     --stop-stroke: rgba(0, 0, 0, 0.3);
+    --segment-on: #636366;
+    --sidebar: #252527;
     --shadow-panel:
       0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 2px 6px rgba(0, 0, 0, 0.3),
       0 12px 32px rgba(0, 0, 0, 0.4);
     --shadow-control: 0 0 0 0.5px rgba(255, 255, 255, 0.14), 0 1px 2px rgba(0, 0, 0, 0.3);
-    --segment-on: #636366;
-    --sidebar: #252527;
   }
 }
 
 * {
   box-sizing: border-box;
 }
-
 html,
 body,
 #root {
   height: 100%;
   margin: 0;
 }
-
 body {
   background: var(--ground);
   color: var(--label);
@@ -120,42 +112,33 @@ body {
   user-select: none;
   cursor: default;
 }
-
 button,
 input {
   font: inherit;
   color: inherit;
 }
-
 button {
   cursor: default;
 }
-
 :focus {
   outline: none;
 }
-
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
-
 h1,
 h2,
 h3,
 p {
   margin: 0;
 }
-
 .num {
   font-variant-numeric: tabular-nums;
 }
-
 .mono {
   font-family: var(--mono);
 }
-
-/* Type roles of the kit. */
 .t-title {
   font-size: 22px;
   font-weight: 700;
@@ -176,8 +159,6 @@ p {
 .t-secondary {
   color: var(--label-2);
 }
-
-/* The floating material of the bar, the side panel and the map tools. */
 .material {
   background: var(--material);
   -webkit-backdrop-filter: blur(20px) saturate(180%);

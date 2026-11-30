@@ -1,27 +1,15 @@
-/**
- * The preset: the hand-written part of the method. It says which card types a kind of fact
- * becomes, shows the model example cards per card type, and states the rules for the map and
- * for the cards.
- *
- * Written from Steffen's Entrepreneurship study kit and accepted by him on 2026-11-15 after a
- * comparison run. Every course uses it ([RFD 7](docs/rfd/0007-presets.md)).
- */
+/** Course preset: maps fact kinds to card roles, examples, and prompting rules. */
 
 import type { Role } from './cards/roles.ts'
 import type { FactKind } from './decide.ts'
 
 export interface Preset {
-  /** The card types a fact of each kind becomes, taken in turn within one concept. */
   plan: Record<FactKind, readonly Role[]>
-  /** One filled form per card type, shown to the model when it fills that form. */
   examples: Partial<Record<Role, Record<string, unknown>>>
-  /** What counts as a concept and a fact, for the model that maps a lecture. */
   mapRules: readonly string[]
-  /** How a card is worded, for the model that fills the forms. */
   rules: readonly string[]
 }
 
-/** The preset of every course. Examples are cards of the reference deck, put into the forms. */
 export const CONCEPT: Preset = {
   plan: {
     definition: ['definition', 'reverse'],

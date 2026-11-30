@@ -5,16 +5,13 @@ import { plural } from '../../lecture.ts'
 import { fromInput } from '../../picked.ts'
 import { Segmented } from '../../ui/Segmented.tsx'
 import { DeleteCourse } from './DeleteCourse.tsx'
-import './panels.css'
 
-/** What each goal makes, in one line, as the engine decides it. */
 const CONSEQUENCE: Record<Goal, string> = {
   pass: 'What matters most: about one card for every two slides.',
   good: 'About one card per slide.',
   top: 'Everything worth learning: nearly two cards per slide.',
 }
 
-/** Why a file stayed out of the course for its kind, in one line. Slides and exams come in. */
 const KIND_REASON: Partial<Record<FileKind, string>> = {
   notes: 'Lecture notes or a summary. Cards are made from the slides.',
   'exam-solution': 'An exam solution. The questions are read from the exam itself.',
@@ -24,7 +21,6 @@ const KIND_REASON: Partial<Record<FileKind, string>> = {
   organisation: 'About how the course is run, not its subject.',
 }
 
-/** Why a PDF cannot be read, and what to do, for a file left out and for one in the course. */
 const UNREADABLE: Record<Unreadable, string> = {
   password:
     'This file cannot be read: it is protected by a password. Add a copy without the password.',
@@ -35,20 +31,18 @@ function reason(left: LeftFile): string {
   if (left.why === 'password' || left.why === 'damaged') return UNREADABLE[left.why]
   const kind = left.why === 'kind' && left.kind ? KIND_REASON[left.kind] : undefined
   if (kind) return kind
-  if (left.why === 'format') return 'Not a PDF. Export it as PDF and add that.'
-  return 'I could not tell what this is.'
+  return left.why === 'format'
+    ? 'Not a PDF. Export it as PDF and add that.'
+    : 'I could not tell what this is.'
 }
 
-/** Beside the action that takes a file out of the course: nothing of the student's is lost. */
 const OWN_FILE = 'Taking a file out leaves your own copy as it is. Add it again to bring it back.'
-
 const nameOf = (path: string) =>
   path
     .split('/')
     .at(-1)!
     .replace(/\.pdf$/i, '')
 
-/** Before the cards: what was found in the files, and the goal question. */
 export function SetupPanel({ close }: { close: ReactNode }) {
   const course = useStore((s) => s.course)
   const goal = useStore((s) => s.goal)
@@ -72,8 +66,8 @@ export function SetupPanel({ close }: { close: ReactNode }) {
   const hasLectures = course.lectures.length > 0 || course.pending.length > 0
   const already = leftOut.filter((l) => l.why === 'already').length
   const shown = leftOut.filter((l) => l.why !== 'already')
-  const papersOut = course.exams.some((paper) => paper.questions === null)
-  const papersRead = course.exams.some((paper) => paper.questions !== null)
+  const papersOut = course.exams.some((p) => p.questions === null)
+  const papersRead = course.exams.some((p) => p.questions !== null)
   const takeOut = (file: string) => (
     <button
       type="button"
@@ -126,7 +120,6 @@ export function SetupPanel({ close }: { close: ReactNode }) {
                 </ul>
               </>
             )}
-            {/* Open when a file cannot be read, so the student sees which one. */}
             <details className="setup-files" open={unreadable}>
               <summary>Lecture files</summary>
               <ul className="panel-group">
@@ -187,18 +180,17 @@ export function SetupPanel({ close }: { close: ReactNode }) {
               multiple
               hidden
               aria-label="Lecture PDFs"
-              onChange={(event) => pick(event.target)}
+              onChange={(e) => pick(e.target)}
             />
             <input
-              ref={(input) => {
-                folder.current = input
-                // React has no prop for a folder picker; the attribute makes the input choose folders.
-                input?.setAttribute('webkitdirectory', '')
+              ref={(i) => {
+                folder.current = i
+                i?.setAttribute('webkitdirectory', '')
               }}
               type="file"
               hidden
               aria-label="Folder of lecture PDFs"
-              onChange={(event) => pick(event.target)}
+              onChange={(e) => pick(e.target)}
             />
           </section>
         )}
@@ -312,9 +304,9 @@ export function SetupPanel({ close }: { close: ReactNode }) {
             multiple
             hidden
             aria-label="Past exam papers"
-            onChange={(event) => {
-              const files = fromInput(event.target.files)
-              event.target.value = ''
+            onChange={(e) => {
+              const files = fromInput(e.target.files)
+              e.target.value = ''
               if (files.length > 0) void addExams(files)
             }}
           />

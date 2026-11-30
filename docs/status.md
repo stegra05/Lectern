@@ -59,17 +59,18 @@ deck and scores the answers.
 The default model is `gpt-6-luna`: one build with `gpt-6.1-terra` held 47.5% of the dev marks for
 about seven times the cost ([RFD 6](rfd/0006-money.md)).
 
-Engine tests: 390 pass, 2 skipped (live only, `LECTERN_LIVE=1`).
+Engine tests: 261 pass, 2 skipped (live only, `LECTERN_LIVE=1`).
 
 ## App
 
 `packages/app` is the base prototype on the engine's one boundary: first run, courses, files and
-goal, the run with the real phases, the result track, a lecture as rings, cards in the side
-panel with changing, removing and writing a card, course details with changing the goal and
+goal, the run with the real phases, the result track, a lecture as rings, `Cmd/Ctrl+K` quick jump
+across built lectures, concepts and loaded cards, cards in the side panel with inline filtering,
+changing, removing and writing a card, course details with changing the goal and
 deleting the course, settings with the OpenAI key,
 sending to Anki, past exam papers added in the course setup, in light and dark. Formulas are
 typeset in the card preview, and long courses fit on the course card. The app can be used with the
-keyboard from a new course to a changed card. 104 unit tests and 6 Playwright tests in 5 spec
+keyboard from a new course to a changed card. 69 unit tests and 6 Playwright tests in 5 spec
 files (the course from a new course to its cards in Anki, a double click on Make my cards, a
 formula card, the keyboard, a map drag) pass on the offline models; 8 more, which take pictures,
 run only with `LECTERN_SHOTS`. `pnpm --filter @lectern/app shots` takes pictures of the

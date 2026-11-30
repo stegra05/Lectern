@@ -1,49 +1,32 @@
-/**
- * Step 5 and the model's part of step 6: the card writer. The model fills one small form per
- * planned card while it sees the whole lecture, up to three cards of one concept in a call,
- * fills a card again when the gate rejects it, and splits a card that is too long. This file is the seam: how cards are worded lives here
- * and in the preset, nowhere else.
- */
+/** Role-specific structured output forms and batched card writing/repair/splitting. */
 
 import { z } from 'zod'
 import type { AskModel } from './ask.ts'
-import { ROLE_SPECS, type Draft, type Role } from './cards/roles.ts'
-import { LIMITS } from './cards/validate.ts'
+import { LIMITS, ROLE_SPECS, type Draft, type Role } from './cards/roles.ts'
 import type { Concept, Fact } from './course.ts'
 import { SYSTEM } from './mapper.ts'
 import type { SlideImage } from './ports.ts'
 import type { Preset } from './presets.ts'
 
-/** What the model contributes to a card. Concept, role and slide are fixed by the plan. */
 export type Slots = Omit<Draft, 'concept' | 'role' | 'slide'>
 
 export interface CardJob {
-  /** The whole lecture as text, shared by every card of it, so the provider caches it. */
   context: string
-  /** The pictures of this card's own slide, if it has one. They come after the lecture. */
   images: SlideImage[]
   concept: Concept
   fact: Fact
   role: Role
 }
 
-/** Cards of one concept written in one call, at most. */
 export const CARDS_PER_CALL = 3
 
 export interface Writer {
-  /**
-   * Fill the forms of up to `CARDS_PER_CALL` cards of one concept of one lecture, in one call.
-   * Each card sees the whole lecture once instead of once per card (#199).
-   */
   fill(jobs: CardJob[]): Promise<Slots[]>
-  /** Fill the form again, with everything the gate found wrong. */
   repair(job: CardJob, rejected: Slots, problems: string[]): Promise<Slots>
-  /** Turn one card that is too long into two or three atomic ones. */
   split(job: CardJob, tooLong: Slots, problems: string[]): Promise<Slots[]>
 }
 
 type Values = Record<string, unknown>
-
 interface Form {
   schema: z.ZodObject
   toSlots: (values: Values) => Slots
@@ -62,8 +45,7 @@ const sentence = (what: string) =>
   z
     .string()
     .describe(
-      `${what} At most ${LIMITS.answerWords} words. Mark the words that answer the question as ` +
-        '==words==, never a term the question names.',
+      `${what} At most ${LIMITS.answerWords} words. Mark the words that answer the question as ==words==, never a term the question names.`,
     )
 const term = z
   .string()
@@ -72,32 +54,18 @@ const short = (what: string) => z.string().describe(`${what} At most ${LIMITS.sl
 const half = (what: string) =>
   z.string().describe(`${what} About 10 words; both together at most ${LIMITS.answerWords}.`)
 
-function form<S extends z.ZodObject>(
+const form = <S extends z.ZodObject>(
   schema: S,
   toSlots: (values: z.infer<S>) => Slots,
   fromSlots: (slots: Slots) => z.infer<S>,
-): Form {
-  return { schema, toSlots: toSlots as (values: Values) => Slots, fromSlots }
-}
+): Form => ({ schema, toSlots: toSlots as (values: Values) => Slots, fromSlots })
 
 const termForm = form(
   z.object({ question, term, extra }),
   (v) => ({ ...none, front: v.question, answers: [v.term], extra: v.extra }),
   (s) => ({ question: s.front, term: s.answers[0] ?? '', extra: s.extra }),
 )
-const pairForm = (first: string, second: string) =>
-  form(
-    z.object({ question, first: half(first), second: half(second), extra }),
-    (v) => ({ ...none, front: v.question, answers: [v.first, v.second], extra: v.extra }),
-    (s) => ({
-      question: s.front,
-      first: s.answers[0] ?? '',
-      second: s.answers[1] ?? '',
-      extra: s.extra,
-    }),
-  )
 
-/** One small form per card type, with the limits written into its fields. */
 const FORMS: Record<Role, Form> = {
   definition: form(
     z.object({ question, answer: sentence('One sentence.'), extra }),
@@ -151,7 +119,16 @@ const FORMS: Record<Role, Form> = {
     }),
     (s) => ({ question: s.front, givenSteps: s.labels, nextSteps: s.answers, extra: s.extra }),
   ),
-  'name-two': pairForm('The first item.', 'The second item.'),
+  'name-two': form(
+    z.object({ question, first: half('The first item.'), second: half('The second item.'), extra }),
+    (v) => ({ ...none, front: v.question, answers: [v.first, v.second], extra: v.extra }),
+    (s) => ({
+      question: s.front,
+      first: s.answers[0] ?? '',
+      second: s.answers[1] ?? '',
+      extra: s.extra,
+    }),
+  ),
   why: form(
     z.object({
       question,
@@ -237,8 +214,7 @@ const FORMS: Record<Role, Form> = {
       sentence: z
         .string()
         .describe(
-          `One sentence of at most ${LIMITS.clozeWords} words with one to ${LIMITS.deletions} hidden items, ` +
-            `written {{c1::item}}, {{c2::item}}. Each item at most ${LIMITS.deletionWords} words.`,
+          `One sentence of at most ${LIMITS.clozeWords} words with one to ${LIMITS.deletions} hidden items, written {{c1::item}}, {{c2::item}}. Each item at most ${LIMITS.deletionWords} words.`,
         ),
       extra,
     }),
@@ -262,10 +238,6 @@ const FORMS: Record<Role, Form> = {
   ),
 }
 
-/**
- * Every card form, each with its card type. One reply format for every batch of cards, whatever
- * types it holds, so the provider's cache of the lecture holds for all of them.
- */
 const ROLES = Object.keys(FORMS) as Role[]
 const LABELS = Array.from({ length: CARDS_PER_CALL }, (_, i) => String(i + 1)) as [
   string,
@@ -285,14 +257,10 @@ const Batch = z.object({
   ),
 })
 
-/** A filled form as the slots of a draft. Checks the form first, as a model's reply is checked. */
-export function slotsFromForm(role: Role, values: unknown): Slots {
-  const { schema, toSlots } = FORMS[role]
-  return toSlots(schema.parse(values))
-}
+export const slotsFromForm = (role: Role, values: unknown): Slots =>
+  FORMS[role].toSlots(FORMS[role].schema.parse(values))
 
 export function createWriter(ask: AskModel, preset: Preset): Writer {
-  /** What one card is about: its fact, the exam question it answers, its type and an example. */
   const card = (job: CardJob) => {
     const example = preset.examples[job.role]
     return [
@@ -317,10 +285,7 @@ export function createWriter(ask: AskModel, preset: Preset): Writer {
     system: SYSTEM,
     context: jobs[0]!.context,
     images: [],
-    // Each picture once, though several cards of the call may stand on its slide.
-    shown: [
-      ...new Map(jobs.flatMap((job) => job.images).map((image) => [image.slide, image])).values(),
-    ],
+    shown: [...new Map(jobs.flatMap((j) => j.images).map((img) => [img.slide, img])).values()],
     prompt,
     effort: 'low' as const,
   })
@@ -345,12 +310,9 @@ export function createWriter(ask: AskModel, preset: Preset): Writer {
       const reply = await ask(request(jobs, 'fill', prompt), Batch)
       return Promise.all(
         jobs.map(async (job, i) => {
-          // The card the reply numbered for this job, when exactly one did.
           const named = reply.cards.filter((c) => c.card === String(i + 1))
           const values = named.length === 1 ? named[0] : undefined
           if (values?.cardType === job.role) return FORMS[job.role].toSlots(values)
-          // A card the reply left out, numbered twice or wrote in another form is asked again on
-          // its own; alone and still wrong, it goes to the gate empty, and the gate has it filled again.
           return jobs.length > 1 ? (await this.fill([job]))[0]! : empty
         }),
       )

@@ -1,49 +1,13 @@
-/**
- * The card rules as pure functions. A draft goes in, a list of problems comes out. Each
- * problem is one sentence the model can act on, so a rejection doubles as the feedback.
- * An empty list means the draft may become a card.
- */
+/** Pure card validation rules; each returned string is actionable repair feedback. */
 
-import { CLOZE, contentWords, TAG, wordingKey, words } from './words.ts'
-import { isRole, ROLES, ROLE_SPECS, type Draft, type RoleSpec } from './roles.ts'
+import { CLOZE, contentWords, TAG, wordingKey, words } from './model.ts'
+import { isRole, isYesNo, LIMITS, ROLES, ROLE_SPECS, type Draft, type RoleSpec } from './roles.ts'
 
-export const LIMITS = {
-  frontWords: 20,
-  answerWords: 25,
-  bullets: 2,
-  extraWords: 40,
-  termWords: 5,
-  clozeWords: 45,
-  deletions: 5,
-  deletionWords: 8,
-  slotWords: 4,
-  codeLines: 16,
-  codeChars: 60,
-} as const
+export { isYesNo, LIMITS }
 
-/**
- * Openers that make a question answerable with yes or no, English and German.
- * "was" is left out on purpose: in German it means "what".
- */
-const YES_NO = new Set(
-  (
-    'is are were do does did can could should would will has have had ' +
-    'ist sind war waren kann können hat haben wird werden gibt darf muss soll sollte'
-  ).split(' '),
-)
-
-export function isYesNo(front: string): boolean {
-  const first = front.trim().split(/\s+/)[0] ?? ''
-  return YES_NO.has(first.toLowerCase().replace(/^[^\p{L}]+|[^\p{L}]+$/gu, ''))
-}
-
-/** What the validator needs to know about where the card comes from. */
 export interface Source {
-  /** The slides of the card's concept. */
   slides: number[]
-  /** The text of one slide, 1-based. Undefined when the slide does not exist. */
   slideText: (slide: number) => string | undefined
-  /** True when the model saw the slide as a picture, so its text cannot settle what is on it. */
   seenAsImage: (slide: number) => boolean
 }
 
@@ -62,7 +26,6 @@ export function validateDraft(draft: Draft, source: Source): string[] {
   if (answers.some((a) => a === '')) problems.push('an answer is empty')
   if (labels.some((l) => l === '')) problems.push('a label is empty')
 
-  // Formula TeX is checked on its own; everything else is prose the model must keep plain.
   const prose = [
     front,
     ...labels,
@@ -79,7 +42,6 @@ export function validateDraft(draft: Draft, source: Source): string[] {
   if (words(draft.extra) > LIMITS.extraWords) {
     problems.push(`extra has ${words(draft.extra)} words; the limit is ${LIMITS.extraWords}`)
   }
-
   if (!source.slides.includes(draft.slide)) {
     problems.push(
       `slide ${draft.slide} is not a slide of this concept; use one of: ${source.slides.join(', ')}`,
@@ -98,7 +60,6 @@ function count(slot: string, values: string[], [min, max]: readonly [number, num
   return [`this role takes ${wanted} ${slot}, got ${values.length}`]
 }
 
-/** The model writes plain text. Code adds all markup, so markup from the model is a mistake. */
 function plainText(texts: string[]): string[] {
   const problems: string[] = []
   const all = texts.join('\n')
@@ -153,19 +114,9 @@ function answer(spec: RoleSpec, answers: string[], labels: string[]): string[] {
   return problems
 }
 
-/**
- * Words that point at the teaching material instead of the subject, in English and German.
- * "Session" and "class" count only when nothing follows them, so "the class constructor" and
- * "in class B" are about the subject. On the real runs this free rule found more such questions than the decision model did, with
- * a fifth of its false alarms.
- */
 const MATERIAL =
   /\b(?:slides?|folien?|wrap-up)\b|\b(?:the|this|last|previous|next|today[’']?s)\s+(?:lecture\b|(?:session|class)(?=\s*(?:[:,;.?!]|$)))|\blecture[’']s\b|\bin class(?=\s*(?:[:,;.?!]|$))|\btoday[’']?s\s+(?:two\s+)?topics\b|\b(?:der|dieser|letzten?|heutigen?)\s+(?:vorlesung|sitzung)\b/i
 
-/**
- * A question that only makes sense with the slides at hand: "What does slide 16 say", "Last
- * session: ...", "Today's topics:". A drawing is exempt: its back shows the slide.
- */
 export function leansOnSlides(draft: Draft): string[] {
   if (draft.role === 'diagram' || !MATERIAL.test(draft.front)) return []
   return [
@@ -173,28 +124,14 @@ export function leansOnSlides(draft: Draft): string[] {
   ]
 }
 
-/** A side of a contrast that stands for "the slide does not say", in English and German. */
 const NO_VALUE =
   /\b(?:not|nicht)\s+(?:stated|specified|given|mentioned|named|applicable|angegeben|genannt|erwähnt)\b|^(?:none|n\/a|unknown|keine angabe|unbekannt)\b|\bno specific\b/i
 
-/**
- * What a text says, for telling whether an answer adds anything: the first five letters of
- * every content word, so that "buying" meets "buy" forms, and every number.
- */
-function stems(text: string): string[] {
+const stems = (text: string): string[] => {
   const plain = text.replace(/==/g, '')
-  return [
-    ...contentWords(plain).map((word) => word.slice(0, 5)),
-    ...(plain.match(/\p{N}+/gu) ?? []),
-  ]
+  return [...contentWords(plain).map((w) => w.slice(0, 5)), ...(plain.match(/\p{N}+/gu) ?? [])]
 }
 
-/**
- * A card can keep every limit and still say nothing: the answer stands in the question, a
- * sentence only turns the question around, a side of a contrast repeats its own label. Such
- * cards passed the gate on the real runs of 2026-11-14. The build asks this of what the model
- * wrote, after `validateDraft`. A student's own wording is not held to it.
- */
 export function saysNothing(draft: Draft): string[] {
   if (!isRole(draft.role)) return []
   const spec = ROLE_SPECS[draft.role]
@@ -223,7 +160,6 @@ export function saysNothing(draft: Draft): string[] {
       if (NO_VALUE.test(value.replace(/==/g, ''))) {
         problems.push(`the side "${label}" has no value; a contrast needs what holds for each side`)
       } else if (stems(value).some((s) => own.has(s)) && fresh(value, given).length === 0) {
-        // A value may answer in the words of the question. Repeating its own label says nothing.
         problems.push(
           `the value of "${label}" only repeats its label; say what holds for that side`,
         )
@@ -232,8 +168,6 @@ export function saysNothing(draft: Draft): string[] {
     return problems
   }
   if (draft.role === 'definition' || draft.role === 'why') {
-    // The mark shows what to recall. A marked term the question does not name is an answer.
-    // Short words have no stems, so a mark made of them is compared as a phrase.
     const marked = /==([^=]+)==/.exec(answers[0] ?? '')?.[1]
     const named = (text: string) =>
       stems(text).length > 0
@@ -300,7 +234,6 @@ function clozeList(lead: string, items: string[]): string[] {
   return problems
 }
 
-/** The listing of a code card: short, and copied from the slide, not invented. */
 function listing(draft: Draft, source: Source): string[] {
   const lines = draft.code.split('\n').filter((line) => line.trim() !== '')
   if (draft.role !== 'code')
@@ -323,10 +256,6 @@ function listing(draft: Draft, source: Source): string[] {
   return problems
 }
 
-/**
- * True when a draft breaks a length limit of its question or answer. Such a card holds more
- * than one fact, so it is split into atomic cards instead of being shortened.
- */
 export function tooLong(draft: Draft): boolean {
   if (!isRole(draft.role)) return false
   const spec = ROLE_SPECS[draft.role]

@@ -2,7 +2,6 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { TemplatesPort } from '../ports.ts'
 
-/** The four templates and the Native stylesheet, from a folder laid out like `packages/engine/anki`. */
 export function nodeTemplates(dir: string): TemplatesPort {
   const text = (name: string) => readFile(join(dir, name), 'utf8')
   return {

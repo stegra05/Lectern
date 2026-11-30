@@ -1,6 +1,5 @@
 import { Icon } from '../ui/Icon.tsx'
 
-/** The tool group at the top left of the map: zoom out, zoom in, fit, and where you are. */
 export function MapTools({
   level,
   zoomOutLabel,

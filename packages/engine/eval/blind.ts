@@ -1,17 +1,5 @@
 #!/usr/bin/env node
-/**
- * The blind comparison of a run against the reference deck (RFD 14). No model is called.
- *
- *   node eval/blind.ts draw <eval folder> <sample file> <key file> [--size 60] [--seed N]
- *   node eval/blind.ts score <filled sample file> <key file>
- *
- * `draw` reads an eval folder of `refdeck.ts` that holds `cards.json`, `reference.json` and the
- * judged `labels/`. A reference note the judge labelled `same` or `partial` names a run card, and
- * that card's concept is a concept both decks have. The sample draws one such (note, card) pair
- * per concept, so both cards test the same fact as far as the judge's label holds. It shows only front and back, hides which is which and numbers the pairs. The key
- * (kept apart) says which side is Lectern's, and holds the seed. In the filled sample each pair
- * has two lines: `Lectern is:` A, B or ? (cannot tell), and `Prefer:` A, B or = (no preference).
- */
+/** Blind side-by-side comparison of Lectern cards against the reference deck (RFD 14). */
 
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
@@ -23,18 +11,15 @@ interface Card {
   question: string
   answer: string
 }
-
 interface Note extends Omit<Card, 'id'> {
   id: number
 }
-
 interface Label {
   id: number
   match: 'same' | 'partial' | 'none'
   card?: string | null
   cards?: string[]
 }
-
 interface Key {
   seed: number
   pairs: { pair: number; concept: string; lectern: 'A' | 'B'; card: string; note: number }[]
@@ -42,17 +27,15 @@ interface Key {
 
 const SIDES = ['A', 'B'] as const
 const ROLE_AND_COUNT = new RegExp(`-(${ROLES.join('|')})-\\d+$`)
-
-/** The lecture and concept of a card id (`02-bird-in-hand-definition-1`): `02-bird-in-hand`. */
 const conceptOf = (cardId: string) => cardId.replace(ROLE_AND_COUNT, '')
+const pick = <T>(list: T[], random: () => number): T => list[Math.floor(random() * list.length)]!
+const json = async <T>(path: string) => JSON.parse(await readFile(path, 'utf8')) as T
 
-/** A small seeded generator (mulberry32), so one seed draws one sample. */
 function generator(seed: number): () => number {
   let a = seed >>> 0
   return () => {
     a = (a + 0x6d2b79f5) >>> 0
-    let t = a
-    t = Math.imul(t ^ (t >>> 15), t | 1)
+    let t = Math.imul(a ^ (a >>> 15), a | 1)
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
     return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32
   }
@@ -67,10 +50,6 @@ function shuffled<T>(list: T[], random: () => number): T[] {
   return copy
 }
 
-const pick = <T>(list: T[], random: () => number): T => list[Math.floor(random() * list.length)]!
-
-const json = async <T>(path: string) => JSON.parse(await readFile(path, 'utf8')) as T
-
 async function draw(
   folder: string,
   samplePath: string,
@@ -81,12 +60,11 @@ async function draw(
   const cards = await json<Card[]>(join(folder, 'cards.json'))
   const notes = await json<Note[]>(join(folder, 'reference.json'))
   const labels: Label[] = []
-  for (const name of (await readdir(join(folder, 'labels'))).filter((n) => n.endsWith('.json')))
+  for (const name of (await readdir(join(folder, 'labels'))).filter((n) => n.endsWith('.json'))) {
     labels.push(...(await json<Label[]>(join(folder, 'labels', name))))
-
-  const cardOf = new Map(cards.map((card) => [card.id, card]))
-  const noteIds = new Map(notes.map((note) => [note.id, note]))
-  // The (note, card) pairs the judge matched, by concept.
+  }
+  const cardOf = new Map(cards.map((c) => [c.id, c]))
+  const noteIds = new Map(notes.map((n) => [n.id, n]))
   const matched = new Map<string, { note: Note; card: Card }[]>()
   for (const label of labels) {
     const cardId = label.match === 'none' ? null : (label.card ?? label.cards?.[0])
@@ -97,21 +75,27 @@ async function draw(
     matched.set(concept, [...(matched.get(concept) ?? []), { note, card }])
   }
 
-  // Lectures in random order, one concept from each in turn, until the sample is full.
   const random = generator(seed)
   const byLecture = new Map<string, string[]>()
-  for (const concept of [...matched.keys()].sort())
+  for (const concept of [...matched.keys()].sort()) {
     byLecture.set(concept.slice(0, 2), [...(byLecture.get(concept.slice(0, 2)) ?? []), concept])
+  }
   const lectures = shuffled([...byLecture.values()], random)
   const concepts: string[] = []
-  while (concepts.length < size && lectures.some((l) => l.length > 0))
+  while (concepts.length < size && lectures.some((l) => l.length > 0)) {
     for (const lecture of lectures) {
       if (lecture.length === 0 || concepts.length >= size) continue
       concepts.push(...lecture.splice(Math.floor(random() * lecture.length), 1))
     }
+  }
 
   const key: Key = { seed, pairs: [] }
-  const text: string[] = []
+  const text = [
+    'Blind comparison: two cards on the same concept, one from Lectern and one from the reference deck.',
+    'After "Lectern is:" write A, B or ? (cannot tell). After "Prefer:" write A, B or = (no preference).',
+    '',
+    '',
+  ]
   concepts.forEach((concept, i) => {
     const { note, card } = pick(matched.get(concept)!, random)
     const lectern = pick([...SIDES], random)
@@ -119,20 +103,14 @@ async function draw(
     key.pairs.push({ pair: i + 1, concept, lectern, card: card.id, note: note.id })
     text.push(`Pair ${i + 1}`, '')
     SIDES.forEach((side, s) =>
-      text.push(`${side}`, `  Front: ${shown[s]!.question}`, `  Back: ${shown[s]!.answer}`, ''),
+      text.push(side, `  Front: ${shown[s]!.question}`, `  Back: ${shown[s]!.answer}`, ''),
     )
     text.push('Lectern is:', 'Prefer:', '', '')
   })
 
-  const intro = [
-    'Blind comparison: two cards on the same concept, one from Lectern and one from the reference deck.',
-    'After "Lectern is:" write A, B or ? (cannot tell). After "Prefer:" write A, B or = (no preference).',
-    '',
-    '',
-  ]
   await mkdir(dirname(samplePath), { recursive: true })
   await mkdir(dirname(keyPath), { recursive: true })
-  await writeFile(samplePath, [...intro, ...text].join('\n'))
+  await writeFile(samplePath, text.join('\n'))
   await writeFile(keyPath, `${JSON.stringify(key, null, 1)}\n`)
   console.log(
     `${key.pairs.length} pairs drawn from ${matched.size} concepts matched in both decks, seed ${seed}`,
@@ -155,8 +133,9 @@ async function score(samplePath: string, keyPath: string) {
         .toUpperCase() ?? ''
     const [guess, prefer] = [line('Lectern is:'), line('Prefer:')]
     if (guess === '' || prefer === '') continue
-    if (!/^[AB?]$/.test(guess) || !/^[AB=]$/.test(prefer))
+    if (!/^[AB?]$/.test(guess) || !/^[AB=]$/.test(prefer)) {
       throw new Error(`Pair ${number}: "Lectern is" takes A, B or ?; "Prefer" takes A, B or =.`)
+    }
     answered++
     if (guess === pair.lectern) toldApart++
     if (prefer === '=') preferred.none++

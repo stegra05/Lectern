@@ -4,7 +4,6 @@ import { CardsPanel } from './panels/CardsPanel.tsx'
 import { DetailsPanel } from './panels/DetailsPanel.tsx'
 import { RunPanel } from './panels/RunPanel.tsx'
 import { SetupPanel } from './panels/SetupPanel.tsx'
-import './panel.css'
 
 /** The one floating panel on the right. It shows what the store names, or nothing. */
 export function SidePanel() {

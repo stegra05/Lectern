@@ -1,17 +1,5 @@
 #!/usr/bin/env node
-/**
- * The engine from a command line.
- *
- *   node src/cli.ts estimate <course folder> [--goal pass|good|top] [--model gpt-6-luna]
- *   node src/cli.ts build <course folder> [--goal pass|good|top] [--model gpt-6-luna] [--cap dollars]
- *   node src/cli.ts send <course folder>
- *
- * Every command prints its events as one JSON line each.
- * `build` spends money on the OpenAI account of `OPENAI_API_KEY`; the others do not.
- * `send` writes into the Anki that is open on this computer, through its AnkiConnect add-on.
- * With `LECTERN_FAKE=1` the offline models and an Anki in memory take their place: no key, no
- * network, no cost, and nothing reaches the real Anki.
- */
+/** CLI wrapper over the engine boundary (JSON lines to stdout). */
 
 import { basename, dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -26,11 +14,7 @@ import { createEngine, EngineError } from './api.ts'
 
 const { positionals, values } = parseArgs({
   allowPositionals: true,
-  options: {
-    goal: { type: 'string' },
-    model: { type: 'string' },
-    cap: { type: 'string' },
-  },
+  options: { goal: { type: 'string' }, model: { type: 'string' }, cap: { type: 'string' } },
 })
 const [type, folder] = positionals
 if (!type || !['estimate', 'build', 'send'].includes(type) || !folder) {
@@ -46,6 +30,7 @@ const command = {
   ...(type === 'estimate' || type === 'build' ? { goal: values.goal } : {}),
   ...(type === 'build' ? { capUsd: values.cap ? Number(values.cap) : undefined } : {}),
 }
+
 try {
   const engine = createEngine({
     store: nodeStore(dirname(path)),
@@ -61,7 +46,6 @@ try {
     if (event.type === 'failed') process.exitCode = 1
   })
 } catch (error) {
-  // Only the choice of model can fail before the engine runs.
   const fix = error instanceof EngineError ? error.fix : 'Run the command again.'
   console.log(JSON.stringify({ type: 'failed', message: (error as Error).message, fix }))
   process.exitCode = 1

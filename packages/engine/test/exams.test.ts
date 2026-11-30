@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { Decision, Event, Lecture } from '../src/api.ts'
+import type { Decision, Lecture } from '../src/api.ts'
 import type { ModelRequest } from '../src/ports.ts'
 import { EXAM, script, SLIDES } from './fixtures.ts'
 import { onlyLecture2Costs, pipeline } from './harness.ts'
@@ -18,7 +18,7 @@ describe('past exams', () => {
     await run({ type: 'build', course: 'course', goal: 'pass' })
   })
 
-  it('reads every paper into its questions once, and keeps them with the course', async () => {
+  it('stores questions once, prioritizes exam cards, and explains fallback answers', async () => {
     expect(await json('exams.json')).toEqual({
       papers: [
         {
@@ -38,10 +38,6 @@ describe('past exams', () => {
         },
       ],
     })
-  })
-
-  it('gives every answered exam question a card first, even where the goal is short of cards', async () => {
-    // Pass allows 3 cards for the 5 slides of lecture 1: both exam answers get one.
     const all = await cards('01')
     const exam = all.filter((c) => c.fields.Asked === '1x')
     expect(exam.map((c) => [c.fields.Front, c.fields.Source])).toEqual([
@@ -57,19 +53,13 @@ describe('past exams', () => {
       [{ papers: 1, fromSlides: false }, true],
     ])
     expect(all).toHaveLength(3)
-  })
-
-  it('tells the writer which exam question the card should answer', () => {
     expect(
       calls('fill').some((r) =>
         r.prompt.includes('Past exams asked: When does Kickstarter release the money?'),
       ),
     ).toBe(true)
-  })
 
-  it('puts an answer the lecture has no concept for under a new concept, and says what it did', async () => {
-    const lecture = await json<Lecture>('lectures/01/lecture.json')
-    const kickstarter = lecture.topics
+    const kickstarter = (await json<Lecture>('lectures/01/lecture.json')).topics
       .flatMap((t) => t.concepts)
       .find((c) => c.name === 'Kickstarter')!
     expect(kickstarter.facts[0]!.exam).toEqual({
@@ -85,87 +75,83 @@ describe('past exams', () => {
   })
 })
 
-describe('building again with a new past paper', () => {
+describe('incremental past paper build', () => {
   const QUESTION = 'How does the lean startup lower risk?'
   const ANSWER = 'Testing early lowers the risk of a venture.'
-  /** The script, and a second paper whose one question belongs to lecture 3. */
-  const withSecondPaper = (request: ModelRequest): unknown => {
-    if (request.context.startsWith('Exam paper: Summer 2026')) {
+  const withSecondPaper = (req: ModelRequest): unknown => {
+    if (req.context.startsWith('Exam paper: Summer 2026'))
       return { questions: [{ number: '1', text: QUESTION }] }
-    }
-    if (request.prompt.includes('Sort the questions into families')) {
+    if (req.prompt.includes('Sort the questions into families')) {
       return {
         families: [
           { question: QUESTION, members: ['Q1'], lecture: 3, concept: 'entrepreneurial risk' },
         ],
       }
     }
-    if (request.prompt.startsWith('A question past exams')) {
+    if (req.prompt.startsWith('A question past exams'))
       return { answer: ANSWER, items: 0, slide: 2, fromSlides: true }
+    if (req.task === 'fill' && req.prompt.includes(`Fact to test: ${ANSWER}`)) {
+      return {
+        cards: req.prompt
+          .split(/^Fact to test: /m)
+          .slice(1)
+          .map((block, i) =>
+            block.startsWith(ANSWER)
+              ? {
+                  card: String(i + 1),
+                  cardType: /^Card type: ([^.]+)\./m.exec(block)![1],
+                  question: 'Lean startup: why test early?',
+                  answer: 'It ==lowers risk== before money is spent.',
+                  extra: '',
+                }
+              : {
+                  ...(script({ ...req, prompt: `Fact to test: ${block}` }) as { cards: object[] })
+                    .cards[0],
+                  card: String(i + 1),
+                },
+          ),
+      }
     }
-    // Writing: the exam answer's card as here, the other cards of its call as the fixture writes them.
-    if (request.task === 'fill' && request.prompt.includes(`Fact to test: ${ANSWER}`)) {
-      const blocks = request.prompt.split(/^Fact to test: /m).slice(1)
-      const cards = blocks.map((block, i) =>
-        block.startsWith(ANSWER)
-          ? {
-              card: String(i + 1),
-              cardType: /^Card type: ([^.]+)\./m.exec(block)![1],
-              question: 'Lean startup: why test early?',
-              answer: 'It ==lowers risk== before money is spent.',
-              extra: '',
-            }
-          : {
-              ...(script({ ...request, prompt: `Fact to test: ${block}` }) as { cards: object[] })
-                .cards[0],
-              card: String(i + 1),
-            },
-      )
-      return { cards }
-    }
-    return script(request)
+    return script(req)
   }
-  const price = { input: 1, cachedInput: 0.1, output: 4, fast: 2 }
-  const estimateOf = async () => {
-    const [event] = await run({ type: 'estimate', course: 'course' }, { price })
-    if (event?.type !== 'estimate') throw new Error('No estimate')
-    return event
-  }
-  let withoutPaper: Awaited<ReturnType<typeof estimateOf>>
-  let withPaper: Awaited<ReturnType<typeof estimateOf>>
-  let events: Event[]
 
-  beforeAll(async () => {
+  it('estimates and reads only the new paper and appends to exams.json', async () => {
     await courseOf('01 Risk.pdf')
     await mkdir(join(h.root, 'course', 'exams'), { recursive: true })
     await writeFile(join(h.root, 'course', 'exams', 'Winter 2025-26.pdf'), await makePdf([EXAM]))
     await run({ type: 'build', course: 'course', goal: 'pass' })
 
+    const price = { input: 1, cachedInput: 0.1, output: 4, fast: 2 }
+    const estimateOf = async () =>
+      (await run({ type: 'estimate', course: 'course' }, { price }))[0]!
     await addSlides(h.root, '03 Lean startup.pdf', SLIDES['03 Lean startup.pdf']!)
-    withoutPaper = await estimateOf()
-    const paper = ['Exam Summer 2026', `1) ${QUESTION}`]
-    await writeFile(join(h.root, 'course', 'exams', 'Summer 2026.pdf'), await makePdf([paper]))
-    withPaper = await estimateOf()
-    events = await run({ type: 'build', course: 'course' }, { script: withSecondPaper, price })
-  })
-
-  it('counts the new paper in the estimate, and the papers read before not at all', () => {
+    const withoutPaper = await estimateOf()
+    await writeFile(
+      join(h.root, 'course', 'exams', 'Summer 2026.pdf'),
+      await makePdf([['Exam Summer 2026', `1) ${QUESTION}`]]),
+    )
+    const withPaper = await estimateOf()
+    const events = await run(
+      { type: 'build', course: 'course' },
+      { script: withSecondPaper, price },
+    )
+    if (withoutPaper.type !== 'estimate' || withPaper.type !== 'estimate')
+      throw new Error('No estimate')
     expect(withPaper.costUsd).toBeGreaterThan(withoutPaper.costUsd)
     expect(events.find((e) => e.type === 'estimate')).toEqual(withPaper)
-  })
+    expect(
+      h.model.requests
+        .filter((r) => r.context.startsWith('Exam paper:'))
+        .map((r) => r.context.split('\n')[0]),
+    ).toEqual(['Exam paper: Summer 2026'])
 
-  it('reads and places only the questions of the new paper', async () => {
-    const reads = h.model.requests.filter((r) => r.context.startsWith('Exam paper:'))
-    expect(reads.map((r) => r.context.split('\n')[0])).toEqual(['Exam paper: Summer 2026'])
     const sorting = calls('map').find((r) => r.prompt.includes('Sort the questions into families'))!
     expect(sorting.prompt).toContain(QUESTION)
     expect(sorting.prompt).not.toContain('Knight')
     expect(sorting.prompt).not.toContain('Kickstarter')
     expect(sorting.prompt).toContain('Lecture 3 Lean startup')
     expect(sorting.prompt).not.toContain('Lecture 1')
-  })
 
-  it('keeps the first paper as it was and adds the second', async () => {
     const { papers } = await json<{ papers: { file: string; questions: unknown[] }[] }>(
       'exams.json',
     )
@@ -173,11 +159,9 @@ describe('building again with a new past paper', () => {
       ['Winter 2025-26.pdf', 2],
       ['Summer 2026.pdf', 1],
     ])
-  })
-
-  it('gives its answer a card first, and says what it did', async () => {
-    const exam = (await cards('03')).filter((c) => c.fields.Asked === '1x')
-    expect(exam.map((c) => c.fields.Front)).toEqual(['Lean startup: why test early?'])
+    expect(
+      (await cards('03')).filter((c) => c.fields.Asked === '1x').map((c) => c.fields.Front),
+    ).toEqual(['Lean startup: why test early?'])
     const decisions = await json<Decision[]>('decisions.json')
     expect(decisions.filter((d) => d.kind === 'exams').map((d) => d.text)).toEqual([
       expect.stringContaining('2 questions from 1 past papers'),
@@ -186,55 +170,42 @@ describe('building again with a new past paper', () => {
   })
 })
 
-describe('past exams in a build that was stopped', () => {
-  let again: Event[]
-
-  beforeAll(async () => {
+describe('stopped builds and factless lectures', () => {
+  it('defers saving exams.json until the whole build succeeds', async () => {
     await courseOf('01 Risk.pdf', '02 Effectuation.pdf')
     await mkdir(join(h.root, 'course', 'exams'), { recursive: true })
     await writeFile(join(h.root, 'course', 'exams', 'Winter 2025-26.pdf'), await makePdf([EXAM]))
-    // Lecture 1 is finished when the cap is passed in lecture 2.
     await run({ type: 'build', course: 'course', capUsd: 0.35 }, onlyLecture2Costs(0.2))
-  })
-
-  it('does not count the papers as read, since lecture 2 still waits for its questions', async () => {
     expect((await json<{ lectures: unknown[] }>('course.json')).lectures).toHaveLength(1)
     await expect(readFile(join(h.root, 'course', 'exams.json'))).rejects.toThrow()
-  })
-
-  it('reads them again when the build is repeated, and keeps them once it is through', async () => {
-    again = await run({ type: 'build', course: 'course' })
-    expect(again.at(-1)).toMatchObject({ type: 'built', lectures: [{ number: 2 }] })
+    expect((await run({ type: 'build', course: 'course' })).at(-1)).toMatchObject({
+      type: 'built',
+      lectures: [{ number: 2 }],
+    })
     expect(calls('read').some((r) => r.context.startsWith('Exam paper:'))).toBe(true)
     expect((await json<{ papers: unknown[] }>('exams.json')).papers).toHaveLength(1)
   })
-})
 
-describe('past exams in a lecture without facts', () => {
-  beforeAll(async () => {
+  it('builds a factless lecture when past exam questions land in it', async () => {
     await courseOf()
     await addSlides(h.root, '01 Welcome.pdf', [['Welcome'], ['Organisation'], ['Questions']])
     await mkdir(join(h.root, 'course', 'exams'), { recursive: true })
     await writeFile(join(h.root, 'course', 'exams', 'Winter 2025-26.pdf'), await makePdf([EXAM]))
-  })
-
-  it('builds, and gives an exam question placed in it its card', async () => {
     const events = await run(
       { type: 'build', course: 'course', goal: 'pass' },
       {
-        script: (r: ModelRequest) => {
-          if (r.task === 'map' && r.context.startsWith('Lecture file:'))
-            return { title: 'Welcome', topics: [], repeats: [] }
-          return script(r)
-        },
+        script: (r) =>
+          r.task === 'map' && r.context.startsWith('Lecture file:')
+            ? { title: 'Welcome', topics: [], repeats: [] }
+            : script(r),
       },
     )
     expect(events.at(-1)).toMatchObject({ type: 'built', lectures: [{ number: 1 }] })
-    const lecture = await json<Lecture>('lectures/01/lecture.json')
-    expect(lecture.topics.flatMap((t) => t.concepts).map((c) => c.name)).toEqual([
-      'risk',
-      'Kickstarter',
-    ])
+    expect(
+      (await json<Lecture>('lectures/01/lecture.json')).topics
+        .flatMap((t) => t.concepts)
+        .map((c) => c.name),
+    ).toEqual(['risk', 'Kickstarter'])
     expect(await cards('01')).toHaveLength(2)
   })
 })

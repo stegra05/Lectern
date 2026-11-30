@@ -1,7 +1,4 @@
-/**
- * The one store of the interface. Screens read it and call its actions; only this file talks
- * to `window.lectern`.
- */
+/** The one store of the interface. Screens read it and call its actions; only this file talks to `window.lectern`. */
 
 import { create } from 'zustand'
 import type {
@@ -25,7 +22,6 @@ import type {
 import { PHASES } from '../../shared/contract.ts'
 import type { Picked } from './picked.ts'
 
-/** Slide decks, documents and photos: course material a student can export as PDF. */
 const NOT_PDF = /\.(pptx?|key|odp|docx?|odt|pages|rtf|png|jpe?g|heic)$/i
 
 declare global {
@@ -35,70 +31,46 @@ declare global {
 }
 
 export type Screen = 'loading' | 'first-run' | 'courses' | 'course' | 'settings'
-
 export interface PhaseState {
   status: 'waiting' | 'started' | 'done'
   done: number
   total: number
 }
-
 export interface RunState {
-  /** The course whose cards are being made. One run at a time. */
   course: string
   phases: Record<Phase, PhaseState>
   startedAt: number
-  /** When each phase started, for the time left. Phases overlap, so each has its own. */
   phaseStartedAt: Partial<Record<Phase, number>>
-  /** The lecture the engine is working on, when it says so. */
   lecture: number | null
 }
-
-/** Where the map is: the whole course, or inside one lecture with an optional selection. */
 export type View =
   { level: 'course' } | { level: 'lecture'; lecture: number; topic?: number; concept?: string }
-
-/** What the side panel shows. Null is the full-width map. */
 export type Panel = null | 'setup' | 'run' | 'cards' | 'details'
-
-/** Where a course stands. It decides the bar and the default panel. */
 export type Stage = 'empty' | 'setup' | 'running' | 'ready'
-
-/** A send to Anki that is under way. */
 export interface SendState {
   course: string
   done: number
   total: number
-  /** The lecture whose cards are going now. */
   lecture: number | null
 }
-
-/** The card form in the side panel. */
 export interface Editor {
   lecture: number
-  /** The card being changed. Null while the student writes one of their own. */
   card: string | null
-  /** The id of the concept the card belongs to. */
   concept: string
   slots: Slots
-  /** `slots` as the form opened, as JSON, to tell whether the student changed anything. */
   start: string
   limits: Limits
-  /** What has to be fixed before the card is taken, by field of the form. */
   problems: Problem[]
   busy: boolean
 }
-
 export interface Failure {
   message: string
   fix: string
 }
-
-/** A file an add kept out, with the file itself so it can be added by hand. */
 export type LeftEntry = LeftFile & { picked: Picked }
 
 interface State {
   screen: Screen
-  /** The screen settings returns to. */
   back: Screen
   settings: Settings | null
   courses: CourseSummary[]
@@ -108,19 +80,11 @@ interface State {
   run: RunState | null
   sending: SendState | null
   editor: Editor | null
-  /** Forms with unsaved changes that a click on the map or the panel closed, by card. */
   drafts: Record<string, Editor>
   failure: Failure | null
-  /** What ended a build or send while the student was elsewhere, by course, until it is opened. */
   kept: Record<string, Failure>
-  /** Why files could not be added. Apart from `failure`, which labels the build button. */
   addProblem: Failure | null
-  /** The course whose added files are being sorted now. Nothing else is added meanwhile. */
   adding: string | null
-  /**
-   * What the adds of this session kept out, by course, so a file left out wrongly can still be
-   * added after more files came in or another course was open.
-   */
   leftOut: Record<string, LeftEntry[]>
   view: View
   panel: Panel
@@ -131,27 +95,17 @@ interface State {
   openCourses: () => Promise<void>
   createCourse: (name: string) => Promise<void>
   openCourse: (course: string) => Promise<void>
-  /** Adds files, a course folder too: the engine sorts them and keeps out what it does not use. */
   addFiles: (files: Picked[]) => Promise<void>
-  /** Adds past exam papers. The next build turns their recurring questions into cards first. */
   addExams: (files: Picked[]) => Promise<void>
-  /** Adds a file that was left out, as lecture slides or as a past exam. */
   addLeftOut: (path: string, to: 'slides' | 'exams') => Promise<void>
-  /** Moves a file without cards between lecture slides and past exams, or out of the course. */
   moveFile: (file: string, to: 'slides' | 'exams' | 'out') => Promise<void>
-  /** Changes the goal of the open course. Lectures built from now on follow it. */
   setGoal: (goal: Goal) => Promise<void>
-  /** Deletes the open course from the library, and goes to the Courses list. Anki keeps its deck. */
   deleteCourse: () => Promise<void>
   build: () => Promise<void>
-  /** Sends the cards that are not in Anki yet. */
   send: () => Promise<void>
-  /** Opens the form on a card of the open lecture. */
   editCard: (card: Card) => Promise<void>
-  /** Opens the form for a card of the student's own on a concept of the open lecture. */
   writeCard: (concept: string) => Promise<void>
   setEditor: (changes: Partial<Pick<Editor, 'slots' | 'concept'>>) => void
-  /** A card of the student's own is a question with its answer, or a sentence with gaps. */
   setEditorKind: (role: 'definition' | 'cloze') => Promise<void>
   saveCard: () => Promise<void>
   removeCard: () => Promise<void>
@@ -160,6 +114,7 @@ interface State {
   openLecture: (lecture: number) => void
   selectTopic: (topic: number) => void
   selectConcept: (concept: string) => void
+  jumpTo: (lecture: number, concept?: string) => void
   openDetails: (tab?: 'decisions' | 'statistics') => void
   openPanel: (panel: Panel) => void
   closePanel: () => void
@@ -174,7 +129,6 @@ function freshRun(course: string, now: number): RunState {
   return { course, phases, startedAt: now, phaseStartedAt: {}, lecture: null }
 }
 
-/** Runs a command and hands back its events once it has finished. */
 async function ask(command: Command, onEvent?: (event: Event) => void): Promise<Event[]> {
   const events: Event[] = []
   try {
@@ -183,7 +137,6 @@ async function ask(command: Command, onEvent?: (event: Event) => void): Promise<
       onEvent?.(event)
     })
   } catch {
-    // The channel itself broke, so the command never answered.
     events.push({
       type: 'failed',
       message: 'Lectern could not run this step.',
@@ -199,20 +152,14 @@ function failureOf(events: Event[]): Failure | null {
 }
 
 export const useStore = create<State>((set, get) => {
-  /** The course the student has open, or is opening. Answers about any other are dropped. */
   let open: string | null = null
 
-  /**
-   * A build or send ended while its course was not on show: the Courses list says how it
-   * stands now, and a failure waits for the student to open the course.
-   */
   async function endedElsewhere(course: string, failure: Failure | null): Promise<void> {
     if (failure) set({ kept: { ...get().kept, [course]: failure } })
     const found = (await ask({ type: 'courses' })).find((e) => e.type === 'courses')
     if (found) set({ courses: found.courses })
   }
 
-  /** Reads the open course again, with the cards of every lecture. */
   async function refresh(course: string): Promise<CourseView | null> {
     const events = await ask({ type: 'course', course })
     if (open !== course) return null
@@ -223,8 +170,9 @@ export const useStore = create<State>((set, get) => {
     }
     const lectures = await Promise.all(
       state.lectures.map(async (lecture) => {
-        const reply = await ask({ type: 'cards', course, lecture: lecture.number })
-        const found = reply.find((e) => e.type === 'cards')
+        const found = (await ask({ type: 'cards', course, lecture: lecture.number })).find(
+          (e) => e.type === 'cards',
+        )
         return { ...lecture, cards: found?.cards ?? [], inAnki: found?.sent ?? [] }
       }),
     )
@@ -241,20 +189,12 @@ export const useStore = create<State>((set, get) => {
       return
     }
     const events = await ask({ type: 'estimate', course: course.id, goal })
-    const found = events.find((e) => e.type === 'estimate')
-    // Another goal or course may have been chosen while this one was counted.
     if (get().goal !== goal || get().course?.id !== course.id) return
-    set({ estimate: found ?? null })
-    // A failure that is already shown stays: a working estimate says nothing about it.
+    set({ estimate: events.find((e) => e.type === 'estimate') ?? null })
     const failure = failureOf(events)
     if (failure) set({ failure })
   }
 
-  /**
-   * Adds files. Without `to` the engine sorts them, and what it keeps out is listed in the
-   * setup panel, with the slide decks, documents and photos that are not PDFs. Other files,
-   * hidden ones among them, are dropped without a word: a course folder holds all sorts.
-   */
   async function addPdfs(files: Picked[], to?: 'slides' | 'exams'): Promise<void> {
     const { course, sending, adding } = get()
     if (!course || sending || adding) return
@@ -288,79 +228,53 @@ export const useStore = create<State>((set, get) => {
         )
         const events = await ask({ type: 'add', course: course.id, files: data, to })
         problem = failureOf(events)
-        const added = events.find((e) => e.type === 'added')
         const picked = new Map(pdfs.map((p) => [p.path, p]))
-        left = [...(added?.left ?? []).map((l) => ({ ...l, picked: picked.get(l.path)! })), ...left]
+        left = [
+          ...(events.find((e) => e.type === 'added')?.left ?? []).map((l) => ({
+            ...l,
+            picked: picked.get(l.path)!,
+          })),
+          ...left,
+        ]
       }
-      // An add that failed wrote nothing, so the list stays. Otherwise what this add took in
-      // leaves the list, and what it kept out joins it.
       const before = get().leftOut[course.id] ?? []
       const sent = new Set(visible.map((p) => p.path))
       const list = problem ? before : [...before.filter((l) => !sent.has(l.path)), ...left]
-      // The problem belongs to the course the files went to, not to the one open by now.
       set({
         addProblem: open === course.id ? problem : get().addProblem,
         leftOut: { ...get().leftOut, [course.id]: list },
       })
       const view = await refresh(course.id)
-      if (view && (view.pending.length > 0 || list.length > 0)) {
+      if (view && (view.pending.length > 0 || list.length > 0))
         set({ panel: 'setup', view: { level: 'course' } })
-      }
     } finally {
       set({ adding: null })
     }
     if (open === course.id) await estimate()
   }
 
-  async function deliver(): Promise<void> {
-    const { course } = get()
-    if (!course) return
-    set({
-      sending: { course: course.id, done: 0, total: unsentCount(course), lecture: null },
-      failure: null,
-      addProblem: null,
-    })
-    const events = await ask({ type: 'send', course: course.id }, (event) => {
-      if (event.type !== 'sending') return
-      const { done, total, lecture } = event
-      set({ sending: { course: course.id, done, total, lecture } })
-    })
-    set({ sending: null })
-    if (get().course?.id !== course.id || get().screen === 'courses') {
-      await endedElsewhere(course.id, failureOf(events))
-      return
-    }
-    // Also after a failure: the cards that went before it are in Anki.
-    await refresh(course.id)
-    // An add that failed meanwhile is old news next to the result of the send.
-    set({ failure: failureOf(events), addProblem: null })
-  }
-
-  /** The key of a form's card: the card itself, or the concept of a card still being written. */
   const draftKey = (e: Pick<Editor, 'lecture' | 'card' | 'concept'>) =>
     `${e.lecture}/${e.card ?? `new:${e.concept}`}`
-
-  /**
-   * The drafts once the open form is closed by a click elsewhere: a form with changes joins
-   * them, one without is let go. The student gets a draft back by opening its card again.
-   */
   function parked(): Pick<State, 'drafts'> {
     const { editor, drafts } = get()
     if (!editor || editor.busy || JSON.stringify(editor.slots) === editor.start) return { drafts }
     return { drafts: { ...drafts, [draftKey(editor)]: { ...editor, busy: false } } }
   }
-
-  /** Opens the form on a draft, which stops being one. */
   function reopen(key: string): void {
     const { [key]: editor, ...drafts } = get().drafts
     set({ editor: editor ?? null, drafts })
   }
+  function reopenConceptDraft(lecture: number, concept: string): void {
+    const back = Object.entries(get().drafts).find(
+      ([, d]) => d.lecture === lecture && d.concept === concept,
+    )
+    if (back) reopen(back[0])
+  }
 
-  /** Empty slots of a kind, or the slots of a card, with the limits of the form. */
   async function slotsFor(
     lecture: number,
     of: { card: string } | { role: 'definition' | 'cloze' },
-  ): Promise<{ slots: Slots; limits: Limits } | null> {
+  ) {
     const { course } = get()
     if (!course) return null
     const events = await ask({ type: 'slots', course: course.id, lecture, ...of })
@@ -369,13 +283,11 @@ export const useStore = create<State>((set, get) => {
     return found ?? null
   }
 
-  /** Runs a command of the form. What the engine refuses stays in the form as its problems. */
   async function submit(command: Command): Promise<void> {
     const { editor, course } = get()
     if (!editor || !course || editor.busy) return
     set({ editor: { ...editor, busy: true, problems: [] } })
     const events = await ask(command)
-    // The answer may come late, when the student has another form open or another course.
     const mine = () => {
       const now = get().editor
       return open === course.id &&
@@ -424,7 +336,6 @@ export const useStore = create<State>((set, get) => {
       try {
         settings = await window.lectern.settings()
       } catch {
-        // Better a screen that says so than a blank window. The list comes up without settings.
         await get().openCourses()
         set({
           failure: {
@@ -456,10 +367,9 @@ export const useStore = create<State>((set, get) => {
     async openCourses() {
       open = null
       const events = await ask({ type: 'courses' })
-      const found = events.find((e) => e.type === 'courses')
       set({
         screen: 'courses',
-        courses: found?.courses ?? [],
+        courses: events.find((e) => e.type === 'courses')?.courses ?? [],
         course: null,
         drafts: {},
         failure: failureOf(events),
@@ -524,7 +434,6 @@ export const useStore = create<State>((set, get) => {
       const failure = failureOf(await ask({ type: 'goal', course: course.id, goal }))
       const now = get().course
       if (open !== course.id || !now) return
-      // A goal that was not saved goes back to the one the course has.
       set(failure ? { failure, goal: now.goal } : { course: { ...now, goal } })
       await estimate()
     },
@@ -587,11 +496,13 @@ export const useStore = create<State>((set, get) => {
           })
         }
         if (event.type === 'progress') {
-          const phase: PhaseState = { status: 'started', done: event.done, total: event.total }
           set({
             run: {
               ...current,
-              phases: { ...current.phases, [event.phase]: phase },
+              phases: {
+                ...current.phases,
+                [event.phase]: { status: 'started', done: event.done, total: event.total },
+              },
               lecture: event.lecture ?? null,
             },
           })
@@ -599,41 +510,54 @@ export const useStore = create<State>((set, get) => {
       })
       const failure = failureOf(events)
       set({ run: null })
-      // The student may have left for another course while the cards were made.
       if (get().course?.id !== course.id || get().screen === 'courses') {
         await endedElsewhere(course.id, failure)
         return
       }
       await refresh(course.id)
-      // A failed run keeps its panel open, so the student reads what went wrong and the fix.
       set({ failure, addProblem: null, estimate: null, panel: failure ? 'run' : null })
       if (failure) await estimate()
     },
 
     async send() {
-      if (get().sending) return
-      await deliver()
+      const { course, sending } = get()
+      if (!course || sending) return
+      set({
+        sending: { course: course.id, done: 0, total: unsentCount(course), lecture: null },
+        failure: null,
+        addProblem: null,
+      })
+      const events = await ask({ type: 'send', course: course.id }, (e) => {
+        if (e.type === 'sending')
+          set({ sending: { course: course.id, done: e.done, total: e.total, lecture: e.lecture } })
+      })
+      set({ sending: null })
+      if (get().course?.id !== course.id || get().screen === 'courses') {
+        await endedElsewhere(course.id, failureOf(events))
+        return
+      }
+      await refresh(course.id)
+      set({ failure: failureOf(events), addProblem: null })
     },
 
     async editCard(card) {
       const { view } = get()
       if (view.level !== 'lecture') return
       const key = draftKey({ lecture: view.lecture, card: card.id, concept: card.concept.id })
-      const draft = get().drafts[key]
-      if (draft) return reopen(key)
+      if (get().drafts[key]) return reopen(key)
       const found = await slotsFor(view.lecture, { card: card.id })
-      if (!found) return
-      set({
-        editor: {
-          lecture: view.lecture,
-          card: card.id,
-          concept: card.concept.id,
-          ...found,
-          start: JSON.stringify(found.slots),
-          problems: [],
-          busy: false,
-        },
-      })
+      if (found)
+        set({
+          editor: {
+            lecture: view.lecture,
+            card: card.id,
+            concept: card.concept.id,
+            ...found,
+            start: JSON.stringify(found.slots),
+            problems: [],
+            busy: false,
+          },
+        })
     },
 
     async writeCard(concept) {
@@ -642,23 +566,22 @@ export const useStore = create<State>((set, get) => {
       const key = draftKey({ lecture: view.lecture, card: null, concept })
       if (get().drafts[key]) return reopen(key)
       const found = await slotsFor(view.lecture, { role: 'definition' })
-      if (!found) return
-      set({
-        editor: {
-          lecture: view.lecture,
-          card: null,
-          concept,
-          ...found,
-          start: JSON.stringify(found.slots),
-          problems: [],
-          busy: false,
-        },
-      })
+      if (found)
+        set({
+          editor: {
+            lecture: view.lecture,
+            card: null,
+            concept,
+            ...found,
+            start: JSON.stringify(found.slots),
+            problems: [],
+            busy: false,
+          },
+        })
     },
 
     setEditor(changes) {
       const { editor } = get()
-      // A problem is about the text as it was. It goes once the text changes.
       if (editor) set({ editor: { ...editor, ...changes, problems: [] } })
     },
 
@@ -668,9 +591,13 @@ export const useStore = create<State>((set, get) => {
       const found = await slotsFor(editor.lecture, { role })
       const now = get().editor
       if (!found || !now) return
-      // What is written so far moves over: the question becomes the sentence, and back.
-      const { front, extra } = now.slots
-      set({ editor: { ...now, slots: { ...found.slots, front, extra }, problems: [] } })
+      set({
+        editor: {
+          ...now,
+          slots: { ...found.slots, front: now.slots.front, extra: now.slots.extra },
+          problems: [],
+        },
+      })
     },
 
     async saveCard() {
@@ -695,10 +622,7 @@ export const useStore = create<State>((set, get) => {
       })
     },
 
-    closeEditor() {
-      // Cancel: what was written is let go, with no draft left behind.
-      set({ editor: null })
-    },
+    closeEditor: () => set({ editor: null }),
 
     showCourse() {
       const { panel } = get()
@@ -710,19 +634,18 @@ export const useStore = create<State>((set, get) => {
       })
     },
 
-    openLecture(lecture) {
-      set({ view: { level: 'lecture', lecture }, panel: 'cards', editor: null, ...parked() })
-    },
+    openLecture: (lecture) =>
+      set({ view: { level: 'lecture', lecture }, panel: 'cards', editor: null, ...parked() }),
 
     selectTopic(topic) {
       const { view } = get()
-      if (view.level !== 'lecture') return
-      set({
-        view: { level: 'lecture', lecture: view.lecture, topic },
-        panel: 'cards',
-        editor: null,
-        ...parked(),
-      })
+      if (view.level === 'lecture')
+        set({
+          view: { level: 'lecture', lecture: view.lecture, topic },
+          panel: 'cards',
+          editor: null,
+          ...parked(),
+        })
     },
 
     selectConcept(concept) {
@@ -734,24 +657,24 @@ export const useStore = create<State>((set, get) => {
         editor: null,
         ...parked(),
       })
-      // Coming back to the concept of a draft shows the form as it was left.
-      const back = Object.entries(get().drafts).find(
-        ([, d]) => d.lecture === view.lecture && d.concept === concept,
-      )
-      if (back) reopen(back[0])
+      reopenConceptDraft(view.lecture, concept)
     },
 
-    openDetails(tab) {
-      set({ panel: 'details', detailsTab: tab ?? get().detailsTab, editor: null, ...parked() })
+    jumpTo(lecture, concept) {
+      set({
+        view: { level: 'lecture', lecture, ...(concept ? { concept } : {}) },
+        panel: 'cards',
+        editor: null,
+        ...parked(),
+      })
+      if (concept) reopenConceptDraft(lecture, concept)
     },
 
-    openPanel(panel) {
-      set({ panel })
-    },
-
+    openDetails: (tab) =>
+      set({ panel: 'details', detailsTab: tab ?? get().detailsTab, editor: null, ...parked() }),
+    openPanel: (panel) => set({ panel }),
     closePanel() {
       const { view } = get()
-      // Closing the cards of a concept or topic keeps the lecture and drops the selection.
       set({
         panel: null,
         editor: null,
@@ -759,52 +682,32 @@ export const useStore = create<State>((set, get) => {
         view: view.level === 'lecture' ? { level: 'lecture', lecture: view.lecture } : view,
       })
     },
-
     openSettings() {
       const { screen } = get()
       if (screen !== 'settings') set({ screen: 'settings', back: screen })
     },
-
-    closeSettings() {
-      set({ screen: get().back })
-    },
+    closeSettings: () => set({ screen: get().back }),
   }
 })
 
-/** The phase running now, or null before the first starts. */
-export function currentPhase(run: RunState): Phase | null {
-  return PHASES.find((p) => run.phases[p].status === 'started') ?? null
-}
-
-/** Where the open course stands. */
-export function stageOf(course: CourseView, run: RunState | null): Stage {
-  if (run?.course === course.id) return 'running'
-  if (course.pending.length > 0) return 'setup'
-  return course.lectures.length > 0 ? 'ready' : 'empty'
-}
-
-export function cardCount(course: CourseView): number {
-  return course.lectures.reduce((sum, l) => sum + l.cards.length, 0)
-}
-
-/** The cards that are made and not in Anki yet. */
-export function unsentCount(course: CourseView): number {
-  return course.lectures.reduce((sum, l) => sum + l.cards.length - l.sent, 0)
-}
-
-export function conceptCount(course: CourseView): number {
-  return course.lectures.reduce(
-    (sum, l) => sum + l.topics.reduce((n, t) => n + t.concepts.length, 0),
-    0,
-  )
-}
-
-/** The cards of one concept of a lecture. */
-export function cardsOfConcept(lecture: Lecture, concept: string): Card[] {
-  return lecture.cards.filter((c) => c.concept.id === concept)
-}
-
-/** The cards the side panel lists for the map's selection, in the lecture's own order. */
+export const currentPhase = (run: RunState): Phase | null =>
+  PHASES.find((p) => run.phases[p].status === 'started') ?? null
+export const stageOf = (course: CourseView, run: RunState | null): Stage =>
+  run?.course === course.id
+    ? 'running'
+    : course.pending.length > 0
+      ? 'setup'
+      : course.lectures.length > 0
+        ? 'ready'
+        : 'empty'
+export const cardCount = (course: CourseView) =>
+  course.lectures.reduce((sum, l) => sum + l.cards.length, 0)
+export const unsentCount = (course: CourseView) =>
+  course.lectures.reduce((sum, l) => sum + l.cards.length - l.sent, 0)
+export const conceptCount = (course: CourseView) =>
+  course.lectures.reduce((sum, l) => sum + l.topics.reduce((n, t) => n + t.concepts.length, 0), 0)
+export const cardsOfConcept = (lecture: Lecture, concept: string) =>
+  lecture.cards.filter((c) => c.concept.id === concept)
 export function selectedCards(lecture: Lecture, view: View): Card[] {
   if (view.level !== 'lecture') return []
   if (view.concept) return cardsOfConcept(lecture, view.concept)

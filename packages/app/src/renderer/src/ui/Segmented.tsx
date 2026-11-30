@@ -1,5 +1,3 @@
-import './controls.css'
-
 export interface Segment<T extends string> {
   value: T
   label: string

@@ -1,13 +1,4 @@
-/**
- * Step 3: the model maps a lecture in two moves. First it reads the lecture slide by slide,
- * one call per slide with a narrow question: what does this slide state or show. Then one call
- * sorts the facts it found into topics and concepts. `tree.ts` builds and checks the map.
- *
- * Why two moves: one call for a whole lecture passes over much of it. Measured on 2026-11-15
- * against the reference deck, a map of the whole lecture plus a second reading held 40 percent
- * of the reference notes in their facts; read slide by slide, the same slides gave twice the
- * facts for a third of the cost.
- */
+/** Slide-by-slide reading and grouping prompts for mapping a lecture. */
 
 import { z } from 'zod'
 import type { AskModel } from './ask.ts'
@@ -21,13 +12,12 @@ export const SYSTEM = [
   'Plain text only: no HTML, no Markdown, no line breaks inside a field, no em-dashes.',
 ].join('\n')
 
-/** A lecture as the model reads it: `[14] line / line`, pictures announced by their slide. */
 export function slidesBlock(heading: string, slides: string[][], images: SlideImage[]): string {
   const pictured = new Set(images.map((image) => image.slide))
-  const lines = slides.map((text, i) => {
-    const note = pictured.has(i + 1) ? ' (see the picture of this slide)' : ''
-    return `[${i + 1}] ${text.join(' / ')}${note}`
-  })
+  const lines = slides.map(
+    (text, i) =>
+      `[${i + 1}] ${text.join(' / ')}${pictured.has(i + 1) ? ' (see the picture of this slide)' : ''}`,
+  )
   return [heading, 'Slides:', ...lines].join('\n')
 }
 
@@ -59,7 +49,6 @@ export function slidePrompt(slide: number, lines: string[], rules: readonly stri
   ].join('\n')
 }
 
-/** One slide, read on its own. Its picture comes after the lecture, so the lecture stays cached. */
 export async function askSlide(
   ask: AskModel,
   context: string,
@@ -67,8 +56,18 @@ export async function askSlide(
   rules: readonly string[],
 ): Promise<ReadFact[]> {
   const prompt = slidePrompt(slide.number, slide.lines, rules)
-  const request = { system: SYSTEM, context, images: [], shown: [slide.image], prompt }
-  const reply = await ask({ task: 'read', ...request, effort: 'low' }, SlideSchema)
+  const reply = await ask(
+    {
+      task: 'read',
+      system: SYSTEM,
+      context,
+      images: [],
+      shown: [slide.image],
+      prompt,
+      effort: 'low',
+    },
+    SlideSchema,
+  )
   return reply.facts.map((fact) => ({ ...fact, slide: slide.number }))
 }
 
@@ -83,7 +82,6 @@ const GroupSchema = z.object({
   repeats: z.array(z.string()),
 })
 
-/** The facts of a lecture as the grouping call reads them, each with a short id. */
 export const factId = (i: number) => `F${i + 1}`
 
 export function groupPrompt(
@@ -120,10 +118,15 @@ export function askGroups(
   rules: readonly string[],
   vocabulary: string[],
 ): Promise<Grouping> {
-  const prompt = groupPrompt(facts, rules, vocabulary)
-  // The maps of a course go one after the other, so each one is asked on the faster tier.
   return ask(
-    { task: 'map', system: SYSTEM, ...lecture, prompt, effort: 'medium', fast: true },
+    {
+      task: 'map',
+      system: SYSTEM,
+      ...lecture,
+      prompt: groupPrompt(facts, rules, vocabulary),
+      effort: 'medium',
+      fast: true,
+    },
     GroupSchema,
   )
 }

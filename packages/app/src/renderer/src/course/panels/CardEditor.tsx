@@ -4,19 +4,11 @@ import { lectureColour, two } from '../../lecture.ts'
 import { useStore } from '../../store.ts'
 import { Icon } from '../../ui/Icon.tsx'
 import { roleName } from './CardsPanel.tsx'
-import './editor.css'
 
-/** The kinds whose one-sentence answer carries a key term, as `design/cards/FIELDS.md` has it. */
 const KEYED = new Set(['definition', 'why', 'diagram'])
-/** How many parts a gap card may hide, and how many items a list may have. */
 const MOST_PARTS = 5
-
 const count = (text: string) => text.trim().split(/\s+/).filter(Boolean).length
 
-/**
- * The form on one card: a card of the lecture being changed, or one the student writes. It
- * holds the slots of the card's kind in plain text; the engine checks them and builds the card.
- */
 export function CardEditor({ close }: { close: ReactNode }) {
   const course = useStore((s) => s.course)
   const editor = useStore((s) => s.editor)
@@ -26,8 +18,6 @@ export function CardEditor({ close }: { close: ReactNode }) {
   const removeCard = useStore((s) => s.removeCard)
   const closeEditor = useStore((s) => s.closeEditor)
   const [removing, setRemoving] = useState(false)
-  // Closing the form hands the focus back to the card it was opened from, unless the student
-  // clicked elsewhere and the focus is already there.
   const from = editor ? (editor.card ?? 'new') : null
   useEffect(
     () => () => {
@@ -36,13 +26,13 @@ export function CardEditor({ close }: { close: ReactNode }) {
     },
     [from],
   )
+
   const lecture = course?.lectures.find((l) => l.number === editor?.lecture)
   if (!editor || !lecture) return null
 
   const { slots, limits, problems, busy } = editor
   const own = editor.card === null
-  const concepts = lecture.topics.flatMap((topic) => topic.concepts)
-  const concept = concepts.find((c) => c.id === editor.concept)
+  const concept = lecture.topics.flatMap((t) => t.concepts).find((c) => c.id === editor.concept)
   const inAnki = editor.card !== null && lecture.inAnki.includes(editor.card)
   const gap = slots.role === 'cloze'
   const list = slots.role === 'cloze-list'
@@ -52,7 +42,6 @@ export function CardEditor({ close }: { close: ReactNode }) {
   const setAt = (key: 'labels' | 'hidden', i: number, value: string) =>
     set({ [key]: slots[key].map((old, at) => (at === i ? value : old)) })
   const about = (field: Problem['field']) => problems.filter((p) => p.field === field)
-
   const paired = slots.labels.length > 0 && slots.labels.length === slots.answers.length
   const single = slots.answers.length === 1 && !list
   const answerWords = slots.answers
@@ -62,8 +51,8 @@ export function CardEditor({ close }: { close: ReactNode }) {
   return (
     <form
       className="editor"
-      onSubmit={(event) => {
-        event.preventDefault()
+      onSubmit={(e) => {
+        e.preventDefault()
         void saveCard()
       }}
     >
@@ -91,7 +80,7 @@ export function CardEditor({ close }: { close: ReactNode }) {
                 className="field"
                 autoFocus
                 value={editor.concept}
-                onChange={(event) => setEditor({ concept: event.target.value })}
+                onChange={(e) => setEditor({ concept: e.target.value })}
               >
                 {lecture.topics.map((topic) => (
                   <optgroup key={topic.name} label={topic.name}>
@@ -140,7 +129,7 @@ export function CardEditor({ close }: { close: ReactNode }) {
             autoFocus={!own}
             rows={3}
             value={slots.front}
-            onChange={(event) => set({ front: event.target.value })}
+            onChange={(e) => set({ front: e.target.value })}
           />
         </Field>
 
@@ -152,7 +141,7 @@ export function CardEditor({ close }: { close: ReactNode }) {
               rows={6}
               spellCheck={false}
               value={slots.code}
-              onChange={(event) => set({ code: event.target.value })}
+              onChange={(e) => set({ code: e.target.value })}
             />
           </Field>
         )}
@@ -166,7 +155,7 @@ export function CardEditor({ close }: { close: ReactNode }) {
             least={1}
             add="Hide another part"
             problems={about('hidden')}
-            onChange={(i, value) => setAt('hidden', i, value)}
+            onChange={(i, v) => setAt('hidden', i, v)}
             onCount={(hidden) => set({ hidden })}
           />
         )}
@@ -177,7 +166,7 @@ export function CardEditor({ close }: { close: ReactNode }) {
             values={slots.labels}
             name={(i) => `Step ${i + 1}`}
             problems={about('label')}
-            onChange={(i, value) => setAt('labels', i, value)}
+            onChange={(i, v) => setAt('labels', i, v)}
           />
         )}
 
@@ -193,7 +182,7 @@ export function CardEditor({ close }: { close: ReactNode }) {
               className="field editor-text"
               rows={3}
               value={slots.answers[0]!.text}
-              onChange={(event) => setAnswer(0, { text: event.target.value })}
+              onChange={(e) => setAnswer(0, { text: e.target.value })}
             />
           </Field>
         )}
@@ -208,7 +197,7 @@ export function CardEditor({ close }: { close: ReactNode }) {
               id="editor-key"
               className="field"
               value={slots.answers[0]!.key}
-              onChange={(event) => setAnswer(0, { key: event.target.value })}
+              onChange={(e) => setAnswer(0, { key: e.target.value })}
             />
           </Field>
         )}
@@ -225,13 +214,13 @@ export function CardEditor({ close }: { close: ReactNode }) {
                   className="field"
                   aria-label={`Name of side ${i + 1}`}
                   value={slots.labels[i]}
-                  onChange={(event) => setAt('labels', i, event.target.value)}
+                  onChange={(e) => setAt('labels', i, e.target.value)}
                 />
                 <input
                   className="field"
                   aria-label={`Answer for side ${i + 1}`}
                   value={answer.text}
-                  onChange={(event) => setAnswer(i, { text: event.target.value })}
+                  onChange={(e) => setAnswer(i, { text: e.target.value })}
                 />
               </div>
             ))}
@@ -270,7 +259,7 @@ export function CardEditor({ close }: { close: ReactNode }) {
             className="field"
             placeholder="Context that shows under the answer"
             value={slots.extra}
-            onChange={(event) => set({ extra: event.target.value })}
+            onChange={(e) => set({ extra: e.target.value })}
           />
         </Field>
 
@@ -324,22 +313,18 @@ export function CardEditor({ close }: { close: ReactNode }) {
   )
 }
 
-function Words({ now, limit }: { now: number; limit: number }) {
-  return (
-    <span className={now > limit ? 'editor-words is-over num' : 'editor-words num'}>
-      {now} of {limit} words
-    </span>
-  )
-}
+const Words = ({ now, limit }: { now: number; limit: number }) => (
+  <span className={now > limit ? 'editor-words is-over num' : 'editor-words num'}>
+    {now} of {limit} words
+  </span>
+)
 
-function Problems({ problems }: { problems: Problem[] }) {
-  if (problems.length === 0) return null
-  return (
+const Problems = ({ problems }: { problems: Problem[] }) =>
+  problems.length === 0 ? null : (
     <span className="editor-problem" role="alert">
       {problems.map((p) => p.message).join(' ')}
     </span>
   )
-}
 
 function Field({
   label,
@@ -369,7 +354,6 @@ function Field({
   )
 }
 
-/** A short list of one-line inputs. With `onCount` the student can add and take away lines. */
 function Parts({
   label,
   hint,
@@ -393,7 +377,6 @@ function Parts({
   onChange: (index: number, value: string) => void
   onCount?: ((values: string[]) => void) | undefined
 }) {
-  // A gap card that hides nothing yet still shows one line to fill.
   const shown = values.length === 0 && onCount ? [''] : values
   return (
     <div className="editor-field">
@@ -407,10 +390,8 @@ function Parts({
             className="field"
             aria-label={name(i)}
             value={value}
-            onChange={(event) =>
-              values.length === 0
-                ? onCount?.([event.target.value])
-                : onChange(i, event.target.value)
+            onChange={(e) =>
+              values.length === 0 ? onCount?.([e.target.value]) : onChange(i, e.target.value)
             }
           />
           {onCount && shown.length > least && (

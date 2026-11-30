@@ -4,7 +4,6 @@ import { useStore } from '../store.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { TitleBar } from '../ui/TitleBar.tsx'
 import { MiniTrack } from './Courses.tsx'
-import './entry.css'
 
 /** The emblem above the welcome: a course of five lectures, the shape every course takes. */
 const EMBLEM = [1, 2, 3, 4, 5]

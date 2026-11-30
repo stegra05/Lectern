@@ -1,13 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import type { Goal, Phase } from '../../../../shared/contract.ts'
-import { PHASES } from '../../../../shared/contract.ts'
-import type { PhaseState, RunState } from '../../store.ts'
-import { currentPhase, useStore } from '../../store.ts'
+import { PHASES, type Goal, type Phase } from '../../../../shared/contract.ts'
+import { currentPhase, useStore, type PhaseState, type RunState } from '../../store.ts'
 import { plural, two } from '../../lecture.ts'
 import { Icon } from '../../ui/Icon.tsx'
-import './panels.css'
 
-/** What the engine is doing in each phase, in the words of the bar. */
 export const PHASE_NOW: Record<Phase, string> = {
   read: 'Reading your lectures',
   map: 'Finding the topics and concepts',
@@ -21,10 +17,6 @@ const GOAL_FOR: Record<Goal, string> = {
   top: 'For a top grade',
 }
 
-/**
- * Time left in the running phase, from its own pace: elapsed time times what remains over
- * what is done. Null when the phase has not counted anything yet, so nothing is guessed.
- */
 export function timeLeft(run: RunState): string | null {
   const phase = currentPhase(run)
   if (!phase) return null
@@ -35,7 +27,6 @@ export function timeLeft(run: RunState): string | null {
   return minutes <= 1 ? 'Less than a minute' : `About ${minutes} minutes`
 }
 
-/** Renders again every few seconds while `on`, so the time left keeps counting. */
 export function useTick(on: boolean): void {
   const [, setTick] = useState(0)
   useEffect(() => {
@@ -45,7 +36,6 @@ export function useTick(on: boolean): void {
   }, [on])
 }
 
-/** The engine's four phases as a checklist, or what went wrong and the fix. */
 export function RunPanel({ close }: { close: ReactNode }) {
   const course = useStore((s) => s.course)
   const run = useStore((s) => s.run)
@@ -88,7 +78,6 @@ export function RunPanel({ close }: { close: ReactNode }) {
   const slides = course.pending.reduce((n, p) => n + p.slides, 0)
   const left = timeLeft(run)
   const phase = currentPhase(run)
-  // The lecture the engine is on, as the map names it.
   const on = course.pending.find((p) => p.number === run.lecture)
   const now = on ? `${two(on.number)} ${on.title}` : null
 
@@ -140,13 +129,11 @@ function Step({
   state: PhaseState
   lectures: number
   slides: number
-  /** The lecture this step is on, when the engine says so. */
   now: string | null
 }) {
   const { status, done, total } = state
   const running = status === 'started'
   const counting = running && total > 0
-
   const title = {
     read: {
       waiting: `Read all ${plural(lectures, 'lecture')}`,

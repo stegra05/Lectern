@@ -47,7 +47,7 @@ src/library.ts        non-building commands: courses, course, cards, slide, crea
 src/sort.ts           the kind of an added file: name rules, the choice question, SORT_THRESHOLD
 src/edit.ts           slots, edit, remove, write (single cards)
 src/deliver.ts        send (Anki)
-src/cards/            roles, validate, slots, card, fields, id, words, question-answer
+src/cards/            roles, validate, slots, model (card, fields, id, words, question-answer)
 src/adapters/         openai, pdfjs, node-store, node-templates, ankiconnect, memory-anki, offline, fake
 src/cli.ts            command line: estimate, build, send (LECTERN_FAKE=1: offline models, Anki in memory)
 eval/                 bench.ts, refdeck.ts, read-slides.ts and the judge instructions (section 14)
@@ -136,11 +136,11 @@ flowchart TD
 | 7 | Worth of a fact | decision | One fact with the name of its concept, as the whole input of its own request | A score from 0 to 3 on four levels, stored on the fact | `factInput`, `WORTH_LEVELS` in `decide.ts` |
 | 8 | Past exams | generative: one call per new paper, one for all questions, one per family | Paper text; all questions with the lectures and their concepts; one family's question with its lecture's slides | Questions (`exams.json`); families placed in a lecture and concept; per family one answer fact | `exams.ts`, `addExamAnswers` and `examFact` in `build.ts` |
 | 9 | Plan | code | The topics and slide counts of all lectures of the build, the worth of every fact, goal, preset | A list of slots per lecture: concept, fact, card type | `plan` in `plan.ts` |
-| 10 | Ids | code | Slot, lecture, concept id, role | `<lecture>-<concept>-<role>-<n>` | `cardId` in `cards/id.ts` |
+| 10 | Ids | code | Slot, lecture, concept id, role | `<lecture>-<concept>-<role>-<n>` | `cardId` in `cards/model.ts` |
 | 11 | Fill | generative | The whole lecture, concept, fact, card type, preset rules, one example of the type | One filled form | `createWriter` in `writer.ts` |
 | 12 | Gate | code | The slots | A list of problems, empty means pass | `validateDraft`, `leansOnSlides`, `saysNothing` in `cards/validate.ts` |
 | 13 | Split or repair | generative | The rejected slots, every problem, the same brief | A fixed form, or two or three forms | `writer.repair`, `writer.split` |
-| 14 | Store | code | Passing slots, place in the course, slide text | The card as stored: slots in plain text, lecture, concept, slide, excerpt, exam | `fromDraft` in `cards/slots.ts`, `toCard` in `cards/card.ts` |
+| 14 | Store | code | Passing slots, place in the course, slide text | The card as stored: slots in plain text, lecture, concept, slide, excerpt, exam | `fromDraft` in `cards/slots.ts`, `toCard` in `cards/model.ts` |
 | 15 | Organisation check | decision | The card alone: question and answer | Probability that the card is about course organisation; at 0.2 or more the card is dropped | `ORGANISATION_THRESHOLD`, `cardInput` in `decide.ts` |
 | 16 | Exact twins | code | Questions of new cards against earlier and new cards | An identical question is dropped | `findClashes` in `clash.ts` |
 | 17 | Save | code | One finished lecture | `cards.yaml`, `lecture.json`, `decisions.json`, `course.json`; with the last lecture `exams.json`; once per run `runs/NNN.json` | `saveLecture`, `saveExams`, `build` in `build.ts` |
@@ -228,7 +228,7 @@ measurement is in the comment at the top of `exams.ts`.
   within one concept. A `list` fact of exactly 2 items becomes `name-two`.
 - A concept the goal leaves without a card is returned as `beyondGoal` and named in the decisions.
 
-**10. Ids (code).** `cardId` (`cards/id.ts`) is `<lecture>-<concept id>-<role>-<n>`. The wording is
+**10. Ids (code).** `cardId` (`cards/model.ts`) is `<lecture>-<concept id>-<role>-<n>`. The wording is
 not part of it, so a reworded card keeps its id, its place in the file and its Anki note. Ids are
 fixed by the plan, before a word is written.
 
@@ -268,7 +268,7 @@ most terms, at most 30 words, empty when the answer is not on the slides) and th
 That is what `cards.yaml` holds: plain text, no HTML.
 
 The fields of `design/cards/FIELDS.md` are built from the stored card by one function,
-`cardFields` in `cards/fields.ts`, when a card is sent or shown: escaped HTML with the key term in
+`cardFields` in `cards/model.ts`, when a card is sent or shown: escaped HTML with the key term in
 `<mark>`, `Back` by role, `Slots` labels, cloze text for `cloze` and `cloze-list` (the list items
 become `{{cN::...}}` items), `Source` ("Lecture 2, slide 14"), `Excerpt`, `Slide` (an `<img>` named
 `l02-s14.png`), `Diagram` (the slide image, for the `diagram` role only), `Key` (the concept name).
@@ -608,8 +608,10 @@ The app side (`packages/app`):
   (`stageOf`): `empty`, `setup` (PDFs pending), `running`, `ready`. The interface sends `build` with
   only `course` and `goal`. A topic is held by its index in the lecture, a concept by its id.
 - Screens: first run (the key), courses, the course (a full-width map of lectures, a lecture as
-  rings, a bottom bar, one side panel for setup, run, cards and card editor, details), settings (the
-  key). Design is binding in `design/KIT.md`; the app's rules are in `packages/app/README.md`.
+  rings, a bottom bar, `Cmd/Ctrl+K` quick jump across built lectures, concepts and loaded cards,
+  one side panel for setup, run, cards with inline filtering and card editor, details), settings
+  (the key). Design is binding in `design/KIT.md`; the app's rules are in `packages/app/README.md`.
+  Renderer styles live in `tokens.css`, `app.css`, and `map/map.css`.
 - Commands to run it: `pnpm --filter @lectern/app start`, with `LECTERN_FAKE=1` for the offline
   models and an Anki in memory. Environment: `LECTERN_FAKE_DELAY`, `LECTERN_COURSES`, `LECTERN_DATA`,
   `LECTERN_SHOW`; a packaged app ignores them.

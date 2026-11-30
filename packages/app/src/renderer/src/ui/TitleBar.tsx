@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import './titlebar.css'
 
 /**
  * The 38px bar at the top of every window. The system draws the window controls on macOS, so

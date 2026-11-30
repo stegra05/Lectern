@@ -5,7 +5,6 @@ import appIconDark from '../assets/icon-dark.svg'
 import { useStore } from '../store.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { TitleBar } from '../ui/TitleBar.tsx'
-import './settings.css'
 
 /** One page: the OpenAI key, then the version. */
 export function Settings() {

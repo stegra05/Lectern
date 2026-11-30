@@ -4,10 +4,8 @@ import { join, relative } from 'node:path'
 import { PDFDocument, PDFHexString, StandardFonts } from 'pdf-lib'
 import { nodeTemplates } from '../src/adapters/node-templates.ts'
 
-/** The templates and stylesheet that ship, from the folder the app reads them from too. */
 export const templates = nodeTemplates(join(import.meta.dirname, '../anki'))
 
-/** A PDF with one page per slide and one drawn text line per entry. An empty list is a blank slide. */
 export async function makePdf(slides: string[][]): Promise<Uint8Array> {
   const doc = await PDFDocument.create()
   const font = await doc.embedFont(StandardFonts.Helvetica)
@@ -18,10 +16,6 @@ export async function makePdf(slides: string[][]): Promise<Uint8Array> {
   return doc.save()
 }
 
-/**
- * A PDF that asks for a password: it names the standard security handler with a user password
- * that the empty one does not match, which is what a reader checks before anything else.
- */
 export async function encryptedPdf(slides: string[][]): Promise<Uint8Array> {
   const doc = await PDFDocument.load(await makePdf(slides))
   const bytes = (hex: string) => PDFHexString.of(hex.repeat(32))
@@ -38,24 +32,18 @@ export async function encryptedPdf(slides: string[][]): Promise<Uint8Array> {
   return doc.save({ useObjectStreams: false })
 }
 
-/** A PDF cut short, as a download that stopped halfway leaves it. */
-export async function truncatedPdf(slides: string[][]): Promise<Uint8Array> {
-  const whole = await makePdf(slides)
-  return whole.slice(0, whole.length / 2)
-}
+export const truncatedPdf = async (slides: string[][]) =>
+  (await makePdf(slides)).slice(0, (await makePdf(slides)).length / 2)
 
-/** A fresh folder that holds one course named `course`. Returns the root for the store. */
 export async function tempRoot(): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'lectern-engine-'))
   await mkdir(join(root, 'course', 'slides'), { recursive: true })
   return root
 }
 
-export async function addSlides(root: string, file: string, slides: string[][]): Promise<void> {
-  await writeFile(join(root, 'course', 'slides', file), await makePdf(slides))
-}
+export const addSlides = async (root: string, file: string, slides: string[][]) =>
+  writeFile(join(root, 'course', 'slides', file), await makePdf(slides))
 
-/** Every file under `dir` with its bytes, keyed by path relative to `dir`. */
 export async function snapshot(dir: string): Promise<Map<string, Buffer>> {
   const out = new Map<string, Buffer>()
   for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
