@@ -1,125 +1,120 @@
-/**
- * A lecture as rings: the lecture in the centre, its topics as pills on the inner ring and its
- * concepts as dots on the outer ring, each inside its topic's sector. Numbers from the canvas
- * `V2Lecture.dc.html`.
- *
- * Two steps. `layoutRings` fixes the shape once per lecture in map units around (0, 0): the
- * angle of every topic and concept. `placeRings` puts it on screen at one zoom: zooming moves
- * positions only, so pills and labels keep their size and are placed again at every zoom. Pills
- * slide along the inner ring, and the ring grows, until none overlap. Labels go where they have
- * room; a concept without room shows as its dot, and its name appears under the pointer.
- */
+/** A lecture as rings: centre title, inner topic pills, outer concept dots. */
 
 export const INNER = 135
 export const OUTER = 225
-/** The gap between two sectors, as a share of one concept's slot. */
 const GAP = 0.4
 export const PILL_H = 28
-/** Pills and labels end in an ellipsis past these widths, padding included for pills. */
 export const PILL_MAX = 200
 export const LABEL_MAX = 210
-/** A label narrower than this is not worth showing: the dot stands alone. */
 export const LABEL_MIN = 72
-/** Space between a concept's dot and its label. */
 const LABEL_GAP = 7
-/** A concept label is two lines: the name (13px) and the card count (11px). */
 const LABEL_ABOVE = 12
 const LABEL_BELOW = 19
-/** The centre title wraps at this width, in at most two lines. */
 const TITLE_MAX = 136
+const NUDGES = [0, -7, 7, -14, 14, -21, 21, -28, 28, -35, 35]
+const PILL_MIN = 76
+const MIN_K = 0.65
 
-/** Width in pixels of a 13px text in the given weight. */
 export type Measure = (text: string, weight: 400 | 600) => number
-
 export interface Point {
   x: number
   y: number
 }
-
 export interface Box {
   left: number
   top: number
   right: number
   bottom: number
 }
-
 export interface RingsInput {
   title: string
   topics: { name: string; concepts: { id: string; name: string }[] }[]
   cards: { concept: { id: string } }[]
 }
-
 export interface RingTopic {
   name: string
-  /** Radians, screen orientation: 0 points right, positive turns clockwise. */
   angle: number
-  /** Half the angle of its sector, gap included: how far its pill may slide. */
   spread: number
-  /** Width of its pill in pixels, capped at PILL_MAX. */
   width: number
 }
-
 export interface RingConcept {
   id: string
   name: string
-  /** Index of its topic in the lecture; names may repeat. */
   topic: number
   angle: number
-  /** Dot radius in pixels, following the number of cards. */
   r: number
   cards: number
-  /** 1: the label sits right of the dot, left-aligned. -1: left of it, right-aligned. */
   side: 1 | -1
-  /** Width of the name in pixels, regular and as the bolder selected name. */
   width: number
   widthSelected: number
 }
-
 export interface Rings {
   topics: RingTopic[]
   concepts: RingConcept[]
-  /** The centre title in one or two lines, and the radius of the disc that holds it. */
   title: string[]
   disc: number
 }
-
-export function dotRadius(cards: number): number {
-  return Math.round(Math.min(8, Math.max(3.5, 2.7 + 0.4 * cards)) * 10) / 10
+export interface Frame {
+  centre: Point
+  k: number
+  bounds: Box
+  neighbours: Box[]
+}
+export interface PlacedTopic {
+  name: string
+  x: number
+  y: number
+  width: number
+}
+export interface PlacedConcept {
+  id: string
+  x: number
+  y: number
+  label?: { base: number; width: number }
+}
+export interface Placed {
+  inner: number
+  outer: number
+  topics: PlacedTopic[]
+  concepts: PlacedConcept[]
+  neighbours: boolean[]
 }
 
-/** How far the label's name baseline sits below the dot: above it at the top, below at the bottom. */
-export function baseline(angle: number): number {
-  return -3 + 14.3 * Math.sin(angle)
-}
-
+export const dotRadius = (cards: number) =>
+  Math.round(Math.min(8, Math.max(3.5, 2.7 + 0.4 * cards)) * 10) / 10
+export const baseline = (angle: number) => -3 + 14.3 * Math.sin(angle)
 const norm = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
-
 const overlap = (a: Box, b: Box) =>
   Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
   Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
-
 export const overlaps = (a: Box, b: Box) => overlap(a, b) > 0
-
 const inside = (a: Box, b: Box) =>
   a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom
-
-/** Distance from (0, 0) to the nearest point of a box. */
 const reach = (b: Box) => Math.hypot(Math.max(b.left, 0, -b.right), Math.max(b.top, 0, -b.bottom))
-
 const pillAt = (x: number, y: number, width: number): Box => ({
   left: x - width / 2,
   right: x + width / 2,
   top: y - PILL_H / 2,
   bottom: y + PILL_H / 2,
 })
+const shift = (b: Box, p: Point): Box => ({
+  left: b.left + p.x,
+  right: b.right + p.x,
+  top: b.top + p.y,
+  bottom: b.bottom + p.y,
+})
+const grow = (b: Box, by: number): Box => ({
+  left: b.left - by,
+  right: b.right + by,
+  top: b.top - by,
+  bottom: b.bottom + by,
+})
 
-/** The centre title wrapped into at most two lines of 14px; a line that is too wide ends in an ellipsis. */
 export function wrapTitle(title: string, measure: Measure): { lines: string[]; disc: number } {
   const wide = (text: string) => (measure(text, 600) * 14) / 13
-  const words = title.split(/\s+/).filter(Boolean)
   const lines: string[] = []
   let line = ''
-  for (const word of words) {
+  for (const word of title.split(/\s+/).filter(Boolean)) {
     const next = line ? `${line} ${word}` : word
     if (line && wide(next) > TITLE_MAX) {
       lines.push(line)
@@ -150,14 +145,10 @@ export function layoutRings(lecture: RingsInput, measure: Measure): Rings {
 
   let best: Rings | null = null
   let bestCost = Infinity
-  // Try the whole wheel and keep the turn where labels and pills crowd least at full size,
-  // leaning towards the first topic up and to the right, where reading starts. The turn never
-  // depends on the window, so the map does not reshuffle.
   for (let deg = -180; deg < 180; deg += 3) {
     const rings = shape(lecture, counts, pills, widths, (deg * Math.PI) / 180, lines, disc)
     const first = rings.topics[0]
     const lean = first ? Math.abs(norm(first.angle + (70 * Math.PI) / 180)) : 0
-    // Pills cut short beside the disc cost as much as labels that crowd.
     const pillWidths = placePills(rings, 1).widths
     const cut = rings.topics.reduce((sum, t, i) => sum + t.width - pillWidths[i]!, 0)
     const cost = crowding(rings) + cut * 40 + lean * 60
@@ -179,19 +170,16 @@ function shape(
   disc: number,
 ): Rings {
   const slots = lecture.topics.map((t) => Math.max(1, t.concepts.length))
-  const total = slots.reduce((a, b) => a + b, 0)
-  const unit = (2 * Math.PI) / (total + GAP * lecture.topics.length)
+  const unit = (2 * Math.PI) / (slots.reduce((a, b) => a + b, 0) + GAP * lecture.topics.length)
   const gap = GAP * unit
-
   const topics: RingTopic[] = []
   const concepts: RingConcept[] = []
   let start = rotation + gap / 2
   lecture.topics.forEach((topic, t) => {
-    const spread = (slots[t]! * unit + gap) / 2
     topics.push({
       name: topic.name,
       angle: start + (slots[t]! * unit) / 2,
-      spread,
+      spread: (slots[t]! * unit + gap) / 2,
       width: pills[t]!,
     })
     topic.concepts.forEach((c, i) => {
@@ -214,7 +202,6 @@ function shape(
   return { topics, concepts, title, disc }
 }
 
-/** The label of a concept relative to its dot, for a given name baseline and text width. */
 export function labelBox(c: RingConcept, base: number, width: number): Box {
   const near = c.r + LABEL_GAP
   return {
@@ -225,21 +212,6 @@ export function labelBox(c: RingConcept, base: number, width: number): Box {
   }
 }
 
-const shift = (b: Box, p: Point): Box => ({
-  left: b.left + p.x,
-  right: b.right + p.x,
-  top: b.top + p.y,
-  bottom: b.bottom + p.y,
-})
-
-const grow = (b: Box, by: number): Box => ({
-  left: b.left - by,
-  right: b.right + by,
-  top: b.top - by,
-  bottom: b.bottom + by,
-})
-
-/** Overlap area of everything that carries text, at full size, for choosing the turn. */
 function crowding(rings: Rings): number {
   const boxes = [
     ...rings.concepts.map((c) =>
@@ -254,48 +226,11 @@ function crowding(rings: Rings): number {
     { left: -rings.disc, right: rings.disc, top: -rings.disc, bottom: rings.disc },
   ]
   let sum = 0
-  for (let i = 0; i < boxes.length; i++) {
+  for (let i = 0; i < boxes.length; i++)
     for (let j = i + 1; j < boxes.length; j++) sum += overlap(boxes[i]!, boxes[j]!)
-  }
   return sum
 }
 
-/** Where the rings go on screen. All boxes are in screen pixels. */
-export interface Frame {
-  centre: Point
-  k: number
-  /** Where labels, pills and dots may go: the free area, clear of the tools and the panel. */
-  bounds: Box
-  /** Where the faded previous and next stops would sit, if nothing is in their way. */
-  neighbours: Box[]
-}
-
-export interface PlacedTopic {
-  name: string
-  x: number
-  y: number
-  width: number
-}
-
-export interface PlacedConcept {
-  id: string
-  x: number
-  y: number
-  /** The label, when it has room: its name baseline below the dot and its text width. */
-  label?: { base: number; width: number }
-}
-
-export interface Placed {
-  /** Radii of the two guide circles. */
-  inner: number
-  outer: number
-  topics: PlacedTopic[]
-  concepts: PlacedConcept[]
-  /** For each neighbour of the frame, whether it shows. */
-  neighbours: boolean[]
-}
-
-/** The box a shown label takes, selection plate included, around its dot. */
 export function plateBox(c: RingConcept, base: number, width: number, selected: boolean): Box {
   const label = labelBox(c, base, width)
   if (!selected) return grow(label, 2)
@@ -318,7 +253,6 @@ export function placeRings(
     x: centre.x + radius * Math.cos(angle),
     y: centre.y + radius * Math.sin(angle),
   })
-
   const { inner, angles, widths } = placePills(rings, k)
   const topics = rings.topics.map((t, i) => ({
     name: t.name,
@@ -326,8 +260,6 @@ export function placeRings(
     ...toScreen(angles[i]!, inner),
   }))
   const dots = rings.concepts.map((c) => toScreen(c.angle, outer))
-
-  // What a label must keep clear of: pills, the centre disc and the dots of other concepts.
   const blocked: Box[] = [
     ...topics.map((t) => grow(pillAt(t.x, t.y, t.width), 2)),
     grow(pillAt(centre.x, centre.y, 2 * rings.disc), rings.disc - PILL_H / 2),
@@ -340,7 +272,6 @@ export function placeRings(
   const labels = new Map<string, { base: number; width: number }>()
   const taken: Box[] = []
   const forced = (c: RingConcept) => c.id === selection.concept || c.topic === selection.topic
-  /** Places the label of concept `i` where it is free; `strict` false only keeps it in bounds. */
   const tryLabel = (i: number, also: Box[], strict = true) => {
     const c = rings.concepts[i]!
     const p = dots[i]!
@@ -370,24 +301,20 @@ export function placeRings(
     return false
   }
 
-  // The selected concept and the concepts of the selected topic first, then the rest by size.
   const order = rings.concepts.map((_, i) => i)
-  const first = order.filter((i) => forced(rings.concepts[i]!))
-  const rest = order
-    .filter((i) => !forced(rings.concepts[i]!))
-    .sort((a, b) => rings.concepts[b]!.cards - rings.concepts[a]!.cards || a - b)
-  for (const i of first) tryLabel(i, [])
-  // The selected concept always carries its name, even where it is crowded.
+  for (const i of order.filter((i) => forced(rings.concepts[i]!))) tryLabel(i, [])
   const chosen = rings.concepts.findIndex((c) => c.id === selection.concept)
   if (chosen >= 0 && !labels.has(selection.concept!)) tryLabel(chosen, [], false)
 
-  // A neighbour shows only where it covers nothing that is already drawn.
   const neighbours = frame.neighbours.map(
     (n) => ![...blocked, ...dotBoxes, ...taken].some((b) => overlaps(n, b)),
   )
   const kept = frame.neighbours.filter((_, i) => neighbours[i])
-  for (const i of rest) tryLabel(i, kept)
-
+  for (const i of order
+    .filter((i) => !forced(rings.concepts[i]!))
+    .sort((a, b) => rings.concepts[b]!.cards - rings.concepts[a]!.cards || a - b)) {
+    tryLabel(i, kept)
+  }
   return {
     inner,
     outer,
@@ -397,33 +324,16 @@ export function placeRings(
   }
 }
 
-/** How far a label may move up or down from its place beside the dot to find room. */
-const NUDGES = [0, -7, 7, -14, 14, -21, 21, -28, 28, -35, 35]
-
-/** A pill is never cut shorter than this, padding included. */
-const PILL_MIN = 76
-
-/**
- * How wide a pill may be at this point of the inner ring: it stays inside the outer ring, clear
- * of the concepts' dots, and outside the centre disc.
- */
 function pillRoom(angle: number, radius: number, outer: number, disc: number): number {
   const px = Math.abs(radius * Math.cos(angle))
   const py = Math.abs(radius * Math.sin(angle))
-  const rim = outer - 12
-  const out = 2 * (Math.sqrt(Math.max(0, rim * rim - (py + PILL_H / 2) ** 2)) - px)
+  const out = 2 * (Math.sqrt(Math.max(0, (outer - 12) ** 2 - (py + PILL_H / 2) ** 2)) - px)
   const clear = disc + 8
   const low = Math.max(0, py - PILL_H / 2)
   const into = low < clear ? 2 * (px - Math.sqrt(clear * clear - low * low)) : Infinity
   return Math.min(out, into)
 }
 
-/**
- * The inner ring's radius, each pill's angle and width at zoom `k`. Pills start in the middle of
- * their sector, are cut to the room they have there, and slide along the ring, never out of
- * their sector, until none overlap; if that is not enough the ring grows, up to just inside the
- * outer ring.
- */
 export function placePills(
   rings: Rings,
   k: number,
@@ -436,12 +346,12 @@ export function placePills(
       Math.max(PILL_MIN, Math.min(t.width, pillRoom(angles[i]!, radius, outer, rings.disc))),
     )
 
-  // Try every radius from just outside the disc to just inside the outer ring, and keep the
-  // one where the pills, without overlapping, are cut least; on a tie the one nearest the
-  // canvas ring. Pills beside the disc have most room halfway between disc and dots.
-  const start = Math.min(limit, rings.disc + 8 + PILL_H / 2)
   let best: { inner: number; angles: number[]; widths: number[]; score: number } | null = null
-  for (let radius = start; radius <= limit + 0.01; radius += 4) {
+  for (
+    let radius = Math.min(limit, rings.disc + 8 + PILL_H / 2);
+    radius <= limit + 0.01;
+    radius += 4
+  ) {
     let widths = fitWidths(base, radius)
     const angles = relax(rings, base, radius, widths)
     widths = fitWidths(angles, radius)
@@ -454,51 +364,39 @@ export function placePills(
         widths[i]! <= pillRoom(angles[i]!, radius, outer, rings.disc) + 0.5 &&
         boxes.every((o, j) => j <= i || !overlaps(b, o)),
     )
-    const shown = widths.reduce((sum, w) => sum + w, 0)
-    const score = (clean ? 0 : -1e6) + shown - Math.abs(radius - INNER * k) * 0.05
+    const score =
+      (clean ? 0 : -1e6) +
+      widths.reduce((sum, w) => sum + w, 0) -
+      Math.abs(radius - INNER * k) * 0.05
     if (!best || score > best.score) best = { inner: radius, angles, widths, score }
   }
   const { inner, angles, widths } = best!
   return { inner, angles, widths }
 }
 
-/** Pushes overlapping neighbours on the ring apart, each pill staying inside its own sector. */
 function relax(rings: Rings, base: number[], radius: number, widths: number[]): number[] {
   const angles = [...base]
-  const count = angles.length
-  if (count < 2) return angles
+  if (angles.length < 2) return angles
   const box = (i: number) =>
     pillAt(radius * Math.cos(angles[i]!), radius * Math.sin(angles[i]!), widths[i]!)
   for (let round = 0; round < 150; round++) {
     let moved = false
-    for (let i = 0; i < count; i++) {
-      const j = (i + 1) % count
+    for (let i = 0; i < angles.length; i++) {
+      const j = (i + 1) % angles.length
       if (!overlaps(box(i), box(j))) continue
       moved = true
-      const step = 0.01
-      angles[i] = Math.max(base[i]! - rings.topics[i]!.spread, angles[i]! - step)
-      angles[j] = Math.min(base[j]! + rings.topics[j]!.spread, angles[j]! + step)
+      angles[i] = Math.max(base[i]! - rings.topics[i]!.spread, angles[i]! - 0.01)
+      angles[j] = Math.min(base[j]! + rings.topics[j]!.spread, angles[j]! + 0.01)
     }
     if (!moved) break
   }
   return angles
 }
 
-/**
- * Zooming out further would put pills, which keep their size, over the dots of the outer ring.
- * Below this the labels give way, not the dots.
- */
-const MIN_K = 0.65
-
-/**
- * The fitted zoom: as large as the area allows for the dots and a label above and below the
- * ring, and with room beside the ring for labels of a useful width.
- */
 export function fitRings(rings: Rings, centre: Point, bounds: Box, maxK: number): number {
   const longest = Math.min(LABEL_MAX, Math.max(LABEL_MIN, ...rings.concepts.map((c) => c.width)))
   const beside = Math.min(longest, 130) + LABEL_GAP + 10
   const halfW = Math.min(centre.x - bounds.left, bounds.right - centre.x)
   const halfH = Math.min(centre.y - bounds.top, bounds.bottom - centre.y)
-  const k = Math.min(maxK, (halfW - beside) / OUTER, (halfH - 34) / OUTER)
-  return Math.max(MIN_K, k)
+  return Math.max(MIN_K, Math.min(maxK, (halfW - beside) / OUTER, (halfH - 34) / OUTER))
 }

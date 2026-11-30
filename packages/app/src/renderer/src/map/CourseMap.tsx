@@ -14,21 +14,38 @@ import { fromInput, type Picked } from '../picked.ts'
 import { currentPhase, useStore } from '../store.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { MapTools } from './MapTools.tsx'
-import type { Box, Frame, Measure, Rings } from './rings.ts'
-import { LABEL_MAX, baseline, fitRings, layoutRings, placeRings, plateBox } from './rings.ts'
-import type { Area, Fit, Point, Track } from './track.ts'
-import { bandPath, fan, fitTrack, labelWidth, layoutTrack } from './track.ts'
+import {
+  LABEL_MAX,
+  baseline,
+  fitRings,
+  layoutRings,
+  placeRings,
+  plateBox,
+  type Box,
+  type Frame,
+  type Measure,
+  type Rings,
+} from './rings.ts'
+import {
+  bandPath,
+  fan,
+  fitTrack,
+  labelWidth,
+  layoutTrack,
+  type Area,
+  type Fit,
+  type Point,
+  type Track,
+} from './track.ts'
 import './map.css'
 
 const REFERENCE = { w: 1100, h: 720 }
-/** The height of the map tools, and the space under them before the rings' labels may start. */
 const TOOLS = 30
 const TOOLS_GAP = 6
 const ZOOM_STEP = 1.25
 
 type Stop = { kind: 'lecture'; lecture: Lecture } | { kind: 'pending'; pending: Pending }
 
-/** What a stop says while the engine is on its lecture. */
 const NOW: Record<Phase, string> = {
   read: 'Reading now',
   map: 'Finding its topics',
@@ -36,7 +53,6 @@ const NOW: Record<Phase, string> = {
   check: 'Checking its cards',
 }
 
-/** What the title bar, the bottom bar and the side panel cover, read from the tokens of KIT.md. */
 function readFrame() {
   const style = getComputedStyle(document.documentElement)
   const px = (name: string) => parseFloat(style.getPropertyValue(name))
@@ -49,7 +65,6 @@ function readFrame() {
   }
 }
 
-/** The user's own zoom and pan on top of the fitted view. It belongs to one view and panel. */
 interface Adjust {
   key: string
   z: number
@@ -57,11 +72,6 @@ interface Adjust {
   dy: number
 }
 
-/**
- * The map under the title bar: the course as a winding track, or one lecture as rings. The map
- * never reshuffles: the side panel, the window size and the user's zoom only move the viewport,
- * and zooming moves positions while stops, dots and labels keep their size.
- */
 export function CourseMap() {
   const course = useStore((s) => s.course)
   const view = useStore((s) => s.view)
@@ -72,7 +82,6 @@ export function CourseMap() {
   const showCourse = useStore((s) => s.showCourse)
   const addFiles = useStore((s) => s.addFiles)
   const run = useStore((s) => s.run)
-  // During a run of this course the engine names the lecture it is on.
   const phase = run && run.course === course?.id ? currentPhase(run) : null
   const now = run?.lecture && phase ? { lecture: run.lecture, phase } : null
 
@@ -110,7 +119,6 @@ export function CourseMap() {
   }
   const maxK = Math.max(1, Math.min(size.w / REFERENCE.w, size.h / REFERENCE.h))
   const centre = { x: (area.left + area.right) / 2, y: (area.top + area.bottom) / 2 }
-  // The rings keep clear of the window edge, the panel, the tools and the bottom bar.
   const bounds: Box = {
     left: area.left + 8,
     right: area.right - 8,
@@ -123,7 +131,6 @@ export function CourseMap() {
 
   const key = `${lecture ? lecture.number : 'course'}:${panelOpen}`
   const [stored, setAdjust] = useState<Adjust>({ key, z: 1, dx: 0, dy: 0 })
-  // Another lecture, the course again or the panel opening or closing starts from the fitted view.
   const adjust = stored.key === key ? stored : { key, z: 1, dx: 0, dy: 0 }
   if (stored !== adjust) setAdjust(adjust)
   const k = fit.k * adjust.z
@@ -134,27 +141,21 @@ export function CourseMap() {
   const shift = toScreen({ x: 0, y: 0 })
 
   const minZoom = lecture ? 0.85 : 0.5
-  const zoomTo = (z: number, at: Point = centre) => {
+  const zoomTo = (z: number, atPoint: Point = centre) => {
     const next = Math.min(4, Math.max(minZoom, z))
     const ratio = next / adjust.z
     setAdjust({
       key,
       z: next,
-      dx: at.x - fit.centre.x - ratio * (at.x - fit.centre.x - adjust.dx),
-      dy: at.y - fit.centre.y - ratio * (at.y - fit.centre.y - adjust.dy),
+      dx: atPoint.x - fit.centre.x - ratio * (atPoint.x - fit.centre.x - adjust.dx),
+      dy: atPoint.y - fit.centre.y - ratio * (atPoint.y - fit.centre.y - adjust.dy),
     })
   }
-  // Inside a lecture, zooming out past the fitted view goes back to the whole course.
   const backOut = lecture !== undefined && adjust.z / ZOOM_STEP < 0.999
-  const zoomOut = () => {
-    if (backOut) showCourse()
-    else zoomTo(adjust.z / ZOOM_STEP)
-  }
+  const zoomOut = () => (backOut ? showCourse() : zoomTo(adjust.z / ZOOM_STEP))
 
-  // Wheel and pinch: a native listener, because React's is passive and pinching would zoom the page.
   const [moving, setMoving] = useState(false)
   const settle = useRef<number | undefined>(undefined)
-  // After a wheel took the map back to the course, the rest of that gesture must not zoom on.
   const wheelHold = useRef(0)
   const onWheel = useEffectEvent((event: WheelEvent) => {
     event.preventDefault()
@@ -183,7 +184,6 @@ export function CourseMap() {
     return () => element.removeEventListener('wheel', listener)
   }, [])
 
-  // Dragging pans. A drag that started on a node must not also click it.
   const drag = useRef<{ x: number; y: number; dx: number; dy: number; moved: boolean } | null>(null)
   const swallowClick = useRef(false)
   const onPointerDown = (event: PointerEvent) => {
@@ -199,7 +199,6 @@ export function CourseMap() {
   const onPointerMove = (event: PointerEvent) => {
     const d = drag.current
     if (!d) return
-    // A button let go where the page saw no mouse-up, outside the window for one, ends the drag.
     if (event.buttons === 0) return endDrag(false)
     const mx = event.clientX - d.x
     const my = event.clientY - d.y
@@ -211,7 +210,6 @@ export function CourseMap() {
     }
     setAdjust({ key, z: adjust.z, dx: d.dx + mx, dy: d.dy + my })
   }
-  /** Ends a drag. Only a release is followed by a click, so only it swallows one. */
   const endDrag = (released: boolean) => {
     if (drag.current?.moved) {
       swallowClick.current = released
@@ -220,10 +218,8 @@ export function CourseMap() {
     drag.current = null
   }
 
-  // Where the zoom of a level change starts: the stop of the lecture that was open.
   const [lastLecture, setLastLecture] = useState<number | null>(null)
   if (lecture && lecture.number !== lastLecture) setLastLecture(lecture.number)
-
   if (!course) return null
   const empty = stops.length === 0
 
@@ -232,7 +228,6 @@ export function CourseMap() {
     const index = stops.findIndex(
       (s) => s.kind === 'lecture' && s.lecture.number === lecture.number,
     )
-    // The neighbours follow the track: on a row that runs right to left, the previous is right.
     const dir = track.stops[index]?.dir ?? 1
     const before = stops[index - 1]
     const after = stops[index + 1]
@@ -320,14 +315,10 @@ export function CourseMap() {
   )
 }
 
-function numberOf(stop: Stop): number {
-  return stop.kind === 'lecture' ? stop.lecture.number : stop.pending.number
-}
-
+const numberOf = (stop: Stop) =>
+  stop.kind === 'lecture' ? stop.lecture.number : stop.pending.number
 const widths = new Map<string, number>()
 let ruler: CanvasRenderingContext2D | null | undefined
-
-/** Text widths for the rings' labels, measured with the app's own font. */
 const measure: Measure = (text, weight) => {
   const id = `${weight}|${text}`
   let width = widths.get(id)
@@ -342,13 +333,11 @@ const measure: Measure = (text, weight) => {
 
 const at = (p: Point): CSSProperties => ({ transform: `translate(${p.x}px, ${p.y}px)` })
 const colourOf = (n: number) => ({ '--lec': lectureColour(n) }) as CSSProperties
-
-function topicCards(lecture: Lecture): number[] {
-  return lecture.topics.map((t) => {
+const topicCards = (lecture: Lecture) =>
+  lecture.topics.map((t) => {
     const ids = new Set(t.concepts.map((c) => c.id))
     return lecture.cards.filter((c) => ids.has(c.concept.id)).length
   })
-}
 
 function TrackView({
   stops,
@@ -363,7 +352,6 @@ function TrackView({
   k: number
   toScreen: (p: Point) => Point
   onOpen: (lecture: number) => void
-  /** During a run: the lecture the engine is on, and what it is doing there. */
   now: { lecture: number; phase: Phase } | null
 }) {
   const width = labelWidth(k, track.step)
@@ -409,7 +397,6 @@ function TrackView({
           )
         }
         const { number, title, cards, topics } = stop.lecture
-        // Once part of the course is in Anki, a lecture that is not says so.
         const fresh = sent > 0 && stop.lecture.sent < cards.length
         const caption = plural(cards.length, fresh ? 'new card' : 'card')
         return (
@@ -447,16 +434,21 @@ function TrackView({
   )
 }
 
-function StopLabel({ title, caption, width }: { title: string; caption: string; width: number }) {
-  return (
-    <span className="map-stop-label" style={{ width, left: 20 - width / 2 }}>
-      <span className="map-stop-title">{title}</span>
-      <span className="map-stop-caption">{caption}</span>
-    </span>
-  )
-}
+const StopLabel = ({
+  title,
+  caption,
+  width,
+}: {
+  title: string
+  caption: string
+  width: number
+}) => (
+  <span className="map-stop-label" style={{ width, left: 20 - width / 2 }}>
+    <span className="map-stop-title">{title}</span>
+    <span className="map-stop-caption">{caption}</span>
+  </span>
+)
 
-/** The short fan of dots above a stop, one per topic: a hint of the mind map inside. */
 function Fan({ cards }: { cards: number[] }) {
   const dots = fan(cards)
   if (dots.length === 0) return null
@@ -473,19 +465,15 @@ function Fan({ cards }: { cards: number[] }) {
 }
 
 type Edge = { stop: Stop; side: -1 | 1; at: Point }
-
-/** The box a faded neighbour takes, its stub towards the centre included. */
-function neighbourBox(at: Point, side: -1 | 1): Box {
+function neighbourBox(p: Point, side: -1 | 1): Box {
   const stub = 26
   return {
-    left: at.x - 22 - (side === 1 ? stub : 0),
-    right: at.x + 22 + (side === -1 ? stub : 0),
-    top: at.y - 22,
-    bottom: at.y + 22,
+    left: p.x - 22 - (side === 1 ? stub : 0),
+    right: p.x + 22 + (side === -1 ? stub : 0),
+    top: p.y - 22,
+    bottom: p.y + 22,
   }
 }
-
-/** An SVG path as a style, so that a change of shape glides like everything else. */
 const pathStyle = (d: string) => ({ d: `path("${d}")` }) as CSSProperties
 
 function RingsView({
@@ -511,7 +499,6 @@ function RingsView({
   onConcept: (concept: string) => void
   onOpen: (lecture: number) => void
 }) {
-  // A concept under the pointer or the keyboard shows its name even where it has no room.
   const [peek, setPeek] = useState<string | null>(null)
   const placed = placeRings(rings, frame, { concept, topic })
   const selectedTopic = topic ?? rings.concepts.find((c) => c.id === concept)?.topic
@@ -580,8 +567,6 @@ function RingsView({
         const shown =
           p.label ??
           (peek === c.id ? { base: baseline(c.angle), width: Math.min(c.width, LABEL_MAX) } : null)
-        // The button is the label's box and holds the dot too; the selection fills it. A concept
-        // without a label is just its dot, with a little room around it for the pointer.
         const box = shown
           ? plateBox(c, shown.base, shown.width, true)
           : { left: -c.r - 5, right: c.r + 5, top: -c.r - 5, bottom: c.r + 5 }
@@ -657,7 +642,6 @@ function RingsView({
   )
 }
 
-/** The previous or next stop of the track, faded at the edge, so a lecture reads as a zoom. */
 function Neighbour({
   stop,
   side,
@@ -704,7 +688,6 @@ function Neighbour({
   )
 }
 
-/** A course without lectures: one calm invitation to bring the slides, as PDFs or a folder. */
 function EmptyPrompt({ area, onFiles }: { area: Area; onFiles: (files: Picked[]) => void }) {
   const pdfs = useRef<HTMLInputElement>(null)
   const folder = useRef<HTMLInputElement>(null)
@@ -753,18 +736,17 @@ function EmptyPrompt({ area, onFiles }: { area: Area; onFiles: (files: Picked[])
         multiple
         hidden
         aria-label="Lecture PDFs"
-        onChange={(event) => pick(event.target)}
+        onChange={(e) => pick(e.target)}
       />
       <input
         ref={(input) => {
           folder.current = input
-          // React has no prop for a folder picker; the attribute makes the input choose folders.
           input?.setAttribute('webkitdirectory', '')
         }}
         type="file"
         hidden
         aria-label="Folder of lecture PDFs"
-        onChange={(event) => pick(event.target)}
+        onChange={(e) => pick(e.target)}
       />
     </div>
   )

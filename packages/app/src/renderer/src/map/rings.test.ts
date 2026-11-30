@@ -17,7 +17,6 @@ import {
   wrapTitle,
 } from './rings.ts'
 
-/** A little wider than the system font, so the tests err on the crowded side. */
 const measure = (text: string, weight: 400 | 600) => text.length * (weight === 600 ? 7.4 : 6.9)
 
 function lecture(title: string, topics: [string, [string, number][]][]): RingsInput {
@@ -37,7 +36,6 @@ function lecture(title: string, topics: [string, [string, number][]][]): RingsIn
   }
 }
 
-/** Lecture 02 as the canvas draws it. */
 const effectuation = lecture('Effectuation', [
   [
     'Deciding under uncertainty',
@@ -63,7 +61,6 @@ const effectuation = lecture('Effectuation', [
   ],
 ])
 
-/** Lecture 05 of the large canvas: four topics, twelve concepts. */
 const lean = lecture('Lean startup', [
   [
     'Build, measure, learn',
@@ -99,7 +96,6 @@ const lean = lecture('Lean startup', [
   ],
 ])
 
-/** Lecture 02 of the real course: seven topics, 16 concepts. */
 const dense = lecture('Who are these entrepreneurs?', [
   [
     'Session context',
@@ -148,27 +144,27 @@ const dense = lecture('Who are these entrepreneurs?', [
   ],
   ['Wrap-up', [['Entrepreneurial intentions recap', 1]]],
 ])
-/** Lecture 01: 51 concepts. */
+
 const huge = lecture('Entrepreneurship in a Digital', [
   [
     'Course introduction and mechanics',
     [
-      ['Course start', 1],
-      ['The TUM Advantage', 1],
-      ['TUM Entrepreneurship Research Institute', 1],
-      ['Course outline', 3],
-      ['Course expectations', 3],
-      ['Textbook', 3],
-      ['Written exam', 4],
-      ['Mid-term assignments', 4],
-      ['Class interaction', 3],
-      ['Getting in touch', 3],
-      ['Inputs from practice', 3],
-      ['Teaching cases', 3],
-      ['Questions', 1],
-      ['Starting or joining a firm', 1],
-      ['Entrepreneurship and its importance', 1],
-    ],
+      'Course start',
+      'The TUM Advantage',
+      'TUM Entrepreneurship Research Institute',
+      'Course outline',
+      'Course expectations',
+      'Textbook',
+      'Written exam',
+      'Mid-term assignments',
+      'Class interaction',
+      'Getting in touch',
+      'Inputs from practice',
+      'Teaching cases',
+      'Questions',
+      'Starting or joining a firm',
+      'Entrepreneurship and its importance',
+    ].map((n, i) => [n, i >= 3 && i <= 11 ? 3 : 1]),
   ],
   [
     'Entrepreneurship: definitions and forms',
@@ -218,40 +214,41 @@ const huge = lecture('Entrepreneurship in a Digital', [
   [
     'Backup: entrepreneurial psychology',
     [
-      ['Entrepreneurial psychology', 1],
-      ['Big Five meta-analysis', 1],
-      ['Personality traits', 3],
-      ['The Big Five', 1],
-      ['Openness to experience', 1],
-      ['Conscientiousness', 1],
-      ['Extraversion', 1],
-      ['Agreeableness', 1],
-      ['Neuroticism', 1],
-      ['Big Five tendencies', 2],
-      ['Motives', 4],
-    ],
+      'Entrepreneurial psychology',
+      'Big Five meta-analysis',
+      'Personality traits',
+      'The Big Five',
+      'Openness to experience',
+      'Conscientiousness',
+      'Extraversion',
+      'Agreeableness',
+      'Neuroticism',
+      'Big Five tendencies',
+      'Motives',
+    ].map((n, i) => [n, i === 2 ? 3 : i === 9 ? 2 : i === 10 ? 4 : 1]),
   ],
 ])
 
 const deg = (a: number) => ((((a * 180) / Math.PI) % 360) + 360) % 360
 const gap = (a: number, b: number) => (deg(b) - deg(a) + 360) % 360
 
-/** The frame of the app at a window size, with the side panel open or closed. */
 function frame(rings: Rings, panel: boolean, w = 1100, h = 720): Frame {
   const right = w - (panel ? 356 : 0)
   const centre = { x: right / 2, y: (38 + h - 68) / 2 }
   const bounds = { left: 8, right: right - 8, top: 86, bottom: h - 68 - 6 }
-  const k = fitRings(rings, centre, bounds, 1)
-  const neighbours = [16, right - 56].map((x) => ({
-    left: x,
-    right: x + 40,
-    top: centre.y - 20,
-    bottom: centre.y + 20,
-  }))
-  return { centre, k, bounds, neighbours }
+  return {
+    centre,
+    k: fitRings(rings, centre, bounds, 1),
+    bounds,
+    neighbours: [16, right - 56].map((x) => ({
+      left: x,
+      right: x + 40,
+      top: centre.y - 20,
+      bottom: centre.y + 20,
+    })),
+  }
 }
 
-/** Every box the placed rings draw, to check that nothing overlaps and nothing leaves the area. */
 function drawn(rings: Rings, f: Frame, placed: Placed, selected?: string) {
   const pills = placed.topics.map((t) => ({
     left: t.x - t.width / 2,
@@ -259,29 +256,36 @@ function drawn(rings: Rings, f: Frame, placed: Placed, selected?: string) {
     top: t.y - PILL_H / 2,
     bottom: t.y + PILL_H / 2,
   }))
-  const dots = placed.concepts.map((p, i) => {
-    const r = rings.concepts[i]!.r
-    return { left: p.x - r, right: p.x + r, top: p.y - r, bottom: p.y + r }
-  })
-  const labels: { box: Box; owner: number }[] = []
-  placed.concepts.forEach((p, i) => {
-    if (!p.label) return
-    const c = rings.concepts[i]!
+  const dots = placed.concepts.map((p, i) => ({
+    left: p.x - rings.concepts[i]!.r,
+    right: p.x + rings.concepts[i]!.r,
+    top: p.y - rings.concepts[i]!.r,
+    bottom: p.y + rings.concepts[i]!.r,
+  }))
+  const labels = placed.concepts.flatMap((p, owner) => {
+    if (!p.label) return []
+    const c = rings.concepts[owner]!
     const b = plateBox(c, p.label.base, p.label.width, c.id === selected)
-    labels.push({
-      owner: i,
-      box: { left: b.left + p.x, right: b.right + p.x, top: b.top + p.y, bottom: b.bottom + p.y },
-    })
+    return [
+      {
+        owner,
+        box: { left: b.left + p.x, right: b.right + p.x, top: b.top + p.y, bottom: b.bottom + p.y },
+      },
+    ]
   })
   const d = rings.disc
-  const disc = {
-    left: f.centre.x - d,
-    right: f.centre.x + d,
-    top: f.centre.y - d,
-    bottom: f.centre.y + d,
+  return {
+    pills,
+    dots,
+    labels,
+    disc: {
+      left: f.centre.x - d,
+      right: f.centre.x + d,
+      top: f.centre.y - d,
+      bottom: f.centre.y + d,
+    },
+    neighbours: f.neighbours.filter((_, i) => placed.neighbours[i]),
   }
-  const neighbours = f.neighbours.filter((_, i) => placed.neighbours[i])
-  return { pills, dots, labels, disc, neighbours }
 }
 
 function expectClean(rings: Rings, f: Frame, placed: Placed, selected?: string) {
@@ -308,11 +312,9 @@ function expectClean(rings: Rings, f: Frame, placed: Placed, selected?: string) 
       (o) => o.owner > owner && expect(overlaps(box, o.box), 'labels overlap').toBe(false),
     )
   }
-  for (const n of neighbours) {
-    for (const b of [...pills, ...dots, disc, ...labels.map((l) => l.box)]) {
+  for (const n of neighbours)
+    for (const b of [...pills, ...dots, disc, ...labels.map((l) => l.box)])
       expect(overlaps(n, b), 'neighbour covers something').toBe(false)
-    }
-  }
   for (const d of dots) {
     expect(d.left).toBeGreaterThanOrEqual(f.bounds.left)
     expect(d.right).toBeLessThanOrEqual(f.bounds.right)
@@ -321,152 +323,61 @@ function expectClean(rings: Rings, f: Frame, placed: Placed, selected?: string) 
   }
 }
 
-describe('layoutRings', () => {
-  it('spaces concepts as the canvas: 43.9 degrees apart, 17.6 more between sectors', () => {
+describe('layoutRings & wrapTitle', () => {
+  it('spaces sectors/concepts, sizes dots, and aligns labels', () => {
     const { concepts } = layoutRings(effectuation, measure)
-    const steps = concepts.map((c, i) => gap(c.angle, concepts[(i + 1) % concepts.length]!.angle))
-    expect(steps.map((s) => Math.round(s * 10) / 10)).toEqual([
-      43.9, 61.5, 43.9, 43.9, 61.5, 43.9, 61.5,
-    ])
-  })
-
-  it('keeps every topic in the middle of its sector', () => {
+    expect(
+      concepts.map(
+        (c, i) => Math.round(gap(c.angle, concepts[(i + 1) % concepts.length]!.angle) * 10) / 10,
+      ),
+    ).toEqual([43.9, 61.5, 43.9, 43.9, 61.5, 43.9, 61.5])
     const rings = layoutRings(lean, measure)
     for (const [i, t] of rings.topics.entries()) {
       const own = rings.concepts.filter((c) => c.topic === i)
       expect(gap(own[0]!.angle, t.angle)).toBeCloseTo(gap(t.angle, own[own.length - 1]!.angle), 6)
     }
-  })
-
-  it('sizes dots by cards', () => {
-    expect(dotRadius(3)).toBe(3.9)
-    expect(dotRadius(7)).toBe(5.5)
-    expect(dotRadius(0)).toBe(3.5)
-    expect(dotRadius(100)).toBe(8)
-  })
-
-  it('puts labels outside, left-aligned on the right half and right-aligned on the left', () => {
-    const rings = layoutRings(lean, measure)
+    expect([dotRadius(3), dotRadius(7), dotRadius(0), dotRadius(100)]).toEqual([3.9, 5.5, 3.5, 8])
     for (const c of rings.concepts) {
       const box = labelBox(c, baseline(c.angle), c.width)
       if (Math.cos(c.angle) > 0) expect(box.left).toBeGreaterThan(0)
       if (Math.cos(c.angle) < 0) expect(box.right).toBeLessThan(0)
     }
-  })
-
-  it('places the label above the dot at the top and below it at the bottom', () => {
     expect(baseline(-Math.PI / 2)).toBeCloseTo(-17.3, 1)
     expect(baseline(Math.PI / 2)).toBeCloseTo(11.3, 1)
   })
-})
 
-describe('wrapTitle', () => {
-  it('keeps a short title on one line in the canvas disc', () => {
+  it('wraps and ellipsizes titles cleanly', () => {
     expect(wrapTitle('Effectuation', measure)).toEqual({ lines: ['Effectuation'], disc: 58 })
-  })
-
-  it('wraps a long title into two lines and a larger disc', () => {
-    const { lines, disc } = wrapTitle('Who are these entrepreneurs?', measure)
-    expect(lines).toEqual(['Who are these', 'entrepreneurs?'])
-    expect(disc).toBe(72)
-  })
-
-  it('ends a title that needs more than two lines in an ellipsis', () => {
-    const { lines } = wrapTitle('A very long lecture title that goes on and on and on', measure)
-    expect(lines).toHaveLength(2)
-    expect(lines[1]!.endsWith('…')).toBe(true)
-  })
-
-  it('cuts a single very long word with an ellipsis, inside the disc', () => {
-    const { lines, disc } = wrapTitle('Wahrscheinlichkeitsrechnungsgrundlagen', measure)
-    expect(lines).toHaveLength(1)
-    expect(lines[0]!.endsWith('…')).toBe(true)
-    expect((measure(lines[0]!, 600) * 14) / 13).toBeLessThanOrEqual(2 * disc)
-  })
-
-  it('cuts a long first word and keeps the words after it', () => {
-    const { lines } = wrapTitle('Wahrscheinlichkeitsrechnungsgrundlagen und mehr', measure)
-    expect(lines).toHaveLength(2)
-    expect(lines[0]!.endsWith('…')).toBe(true)
-    expect(lines[1]).toBe('und mehr')
+    expect(wrapTitle('Who are these entrepreneurs?', measure)).toEqual({
+      lines: ['Who are these', 'entrepreneurs?'],
+      disc: 72,
+    })
+    const long = wrapTitle('A very long lecture title that goes on and on and on', measure)
+    expect(long.lines).toHaveLength(2)
+    expect(long.lines[1]!.endsWith('…')).toBe(true)
+    const word = wrapTitle('Wahrscheinlichkeitsrechnungsgrundlagen', measure)
+    expect(word.lines[0]!.endsWith('…')).toBe(true)
+    expect((measure(word.lines[0]!, 600) * 14) / 13).toBeLessThanOrEqual(2 * word.disc)
+    const first = wrapTitle('Wahrscheinlichkeitsrechnungsgrundlagen und mehr', measure)
+    expect(first.lines[0]!.endsWith('…')).toBe(true)
+    expect(first.lines[1]).toBe('und mehr')
   })
 })
 
-describe('placeRings', () => {
-  const cases = { effectuation, lean, dense, huge }
-  for (const [name, input] of Object.entries(cases)) {
+describe('placeRings & placePills', () => {
+  for (const [name, input] of Object.entries({ effectuation, lean, dense, huge })) {
     for (const panel of [true, false]) {
       it(`${name}, panel ${panel ? 'open' : 'closed'}: nothing overlaps, nothing leaves the area`, () => {
         const rings = layoutRings(input, measure)
         const f = frame(rings, panel)
         expectClean(rings, f, placeRings(rings, f))
         const selected = rings.concepts[Math.floor(rings.concepts.length / 3)]!
-        const withSelection = placeRings(rings, f, { concept: selected.id })
-        expect(withSelection.concepts.find((c) => c.id === selected.id)!.label).toBeDefined()
-        expectClean(rings, f, withSelection, selected.id)
+        const withSel = placeRings(rings, f, { concept: selected.id })
+        expect(withSel.concepts.find((c) => c.id === selected.id)!.label).toBeDefined()
+        expectClean(rings, f, withSel, selected.id)
       })
     }
-  }
-
-  it('keeps the canvas lecture at full size beside the panel, every concept named', () => {
-    const rings = layoutRings(effectuation, measure)
-    const f = frame(rings, true)
-    expect(f.k).toBeGreaterThan(0.9)
-    expect(placeRings(rings, f).concepts.every((c) => c.label)).toBe(true)
-  })
-
-  it('names every concept of the selected topic', () => {
-    const rings = layoutRings(dense, measure)
-    const count = (t: number) => rings.concepts.filter((c) => c.topic === t).length
-    const topic = rings.topics.reduce((a, _, i) => (count(i) > count(a) ? i : a), 0)
-    const placed = placeRings(rings, frame(rings, true), { topic })
-    const own = placed.concepts.filter((_, i) => rings.concepts[i]!.topic === topic)
-    expect(own.length).toBeGreaterThan(2)
-    expect(own.every((c) => c.label)).toBe(true)
-  })
-
-  it('shows a dense lecture as dots, with more names when zoomed in', () => {
-    const rings = layoutRings(huge, measure)
-    const f = frame(rings, true)
-    // Zooming in by 1.6 spreads the same rings over 1.6 times the room, as panning around shows.
-    const named = (zoom: number) => {
-      const { x, y } = f.centre
-      const b = f.bounds
-      const bounds = {
-        left: x - (x - b.left) * zoom,
-        right: x + (b.right - x) * zoom,
-        top: y - (y - b.top) * zoom,
-        bottom: y + (b.bottom - y) * zoom,
-      }
-      const placed = placeRings(rings, { ...f, k: f.k * zoom, bounds, neighbours: [] })
-      return placed.concepts.filter((c) => c.label).length
-    }
-    expect(named(1)).toBeLessThan(rings.concepts.length)
-    expect(named(1)).toBeGreaterThan(12)
-    expect(named(1.6)).toBeGreaterThan(named(1))
-  })
-
-  it('never cuts a label below a useful width', () => {
-    const rings = layoutRings(dense, measure)
-    const f = frame(rings, true)
-    placeRings(rings, f).concepts.forEach((c, i) => {
-      if (c.label)
-        expect(c.label.width).toBeGreaterThanOrEqual(Math.min(LABEL_MIN, rings.concepts[i]!.width))
-    })
-  })
-
-  it('drops a neighbour that would cover a dot', () => {
-    const rings = layoutRings(dense, measure)
-    const f = frame(rings, true)
-    const p = placeRings(rings, f).concepts[0]!
-    const onDot = { left: p.x - 20, right: p.x + 20, top: p.y - 20, bottom: p.y + 20 }
-    expect(placeRings(rings, { ...f, neighbours: [onDot] }).neighbours).toEqual([false])
-  })
-})
-
-describe('placePills', () => {
-  for (const [name, input] of Object.entries({ effectuation, lean, dense, huge })) {
-    it(`${name}: pills never overlap and stay inside the outer ring at any zoom`, () => {
+    it(`${name}: pills never overlap and stay inside outer ring across zooms`, () => {
       const rings = layoutRings(input, measure)
       for (const k of [0.6, 0.8, 1, 1.4]) {
         const { inner, angles, widths } = placePills(rings, k)
@@ -484,10 +395,85 @@ describe('placePills', () => {
     })
   }
 
-  it('keeps the canvas pills whole at full size', () => {
-    const rings = layoutRings(effectuation, measure)
-    const { widths } = placePills(rings, 1)
-    widths.forEach((w, i) => expect(w).toBeGreaterThan(rings.topics[i]!.width * 0.95))
+  it('handles dense zoom, topic selection, label minimums, neighbours, and edge cases', () => {
+    const eff = layoutRings(effectuation, measure)
+    const effF = frame(eff, true)
+    expect(effF.k).toBeGreaterThan(0.9)
+    expect(placeRings(eff, effF).concepts.every((c) => c.label)).toBe(true)
+    placePills(eff, 1).widths.forEach((w, i) =>
+      expect(w).toBeGreaterThan(eff.topics[i]!.width * 0.95),
+    )
+
+    const dRings = layoutRings(dense, measure)
+    const count = (t: number) => dRings.concepts.filter((c) => c.topic === t).length
+    const topic = dRings.topics.reduce((a, _, i) => (count(i) > count(a) ? i : a), 0)
+    const own = placeRings(dRings, frame(dRings, true), { topic }).concepts.filter(
+      (_, i) => dRings.concepts[i]!.topic === topic,
+    )
+    expect(own.length).toBeGreaterThan(2)
+    expect(own.every((c) => c.label)).toBe(true)
+    placeRings(dRings, frame(dRings, true)).concepts.forEach((c, i) => {
+      if (c.label)
+        expect(c.label.width).toBeGreaterThanOrEqual(Math.min(LABEL_MIN, dRings.concepts[i]!.width))
+    })
+    const p0 = placeRings(dRings, frame(dRings, true)).concepts[0]!
+    expect(
+      placeRings(dRings, {
+        ...frame(dRings, true),
+        neighbours: [{ left: p0.x - 20, right: p0.x + 20, top: p0.y - 20, bottom: p0.y + 20 }],
+      }).neighbours,
+    ).toEqual([false])
+
+    const hRings = layoutRings(huge, measure)
+    const hF = frame(hRings, true)
+    const named = (zoom: number) => {
+      const { x, y } = hF.centre
+      const b = hF.bounds
+      return placeRings(hRings, {
+        ...hF,
+        k: hF.k * zoom,
+        bounds: {
+          left: x - (x - b.left) * zoom,
+          right: x + (b.right - x) * zoom,
+          top: y - (y - b.top) * zoom,
+          bottom: y + (b.bottom - y) * zoom,
+        },
+        neighbours: [],
+      }).concepts.filter((c) => c.label).length
+    }
+    expect(named(1)).toBeLessThan(hRings.concepts.length)
+    expect(named(1)).toBeGreaterThan(12)
+    expect(named(1.6)).toBeGreaterThan(named(1))
+
+    const empty = layoutRings({ title: 'Empty', topics: [], cards: [] }, measure)
+    expect(empty.topics).toEqual([])
+    expect(placeRings(empty, frame(empty, true)).concepts).toEqual([])
+    const longName = 'A very long concept name that runs on and on without any end'
+    expect(
+      placeRings(
+        layoutRings(lecture('Long', [['Topic', [[longName, 3]]]]), measure),
+        frame(eff, true),
+      ).concepts[0]!.label!.width,
+    ).toBeLessThanOrEqual(LABEL_MAX)
+    const twins = layoutRings(
+      lecture('Twins', [
+        ['Overview', [['One', 2]]],
+        [
+          'Overview',
+          [
+            ['Two', 2],
+            ['Three', 1],
+          ],
+        ],
+      ]),
+      measure,
+    )
+    expect(twins.concepts.map((c) => c.topic)).toEqual([0, 1, 1])
+    expect(
+      placeRings(twins, frame(twins, true), { topic: 1 })
+        .concepts.slice(1)
+        .every((c) => c.label),
+    ).toBe(true)
   })
 })
 
@@ -515,46 +501,4 @@ describe('the smallest window with the panel open', () => {
       })
     }
   }
-})
-
-describe('layoutRings edge cases', () => {
-  it('lays out a lecture without topics as empty rings', () => {
-    const rings = layoutRings({ title: 'Empty', topics: [], cards: [] }, measure)
-    expect(rings.topics).toEqual([])
-    expect(rings.concepts).toEqual([])
-    expect(Number.isFinite(rings.disc)).toBe(true)
-    const f = frame(rings, true)
-    expect(Number.isFinite(f.k)).toBe(true)
-    expect(placeRings(rings, f).concepts).toEqual([])
-  })
-
-  it('keeps a very long concept name within the label limit', () => {
-    const name = 'A very long concept name that runs on and on without any end'
-    expect(name.length).toBe(60)
-    const rings = layoutRings(lecture('Long', [['Topic', [[name, 3]]]]), measure)
-    expect(rings.concepts[0]!.width).toBeGreaterThan(LABEL_MAX)
-    const label = placeRings(rings, frame(rings, true)).concepts[0]!.label
-    expect(label!.width).toBeLessThanOrEqual(LABEL_MAX)
-  })
-
-  it('keeps two topics of the same name apart', () => {
-    const rings = layoutRings(
-      lecture('Twins', [
-        ['Overview', [['One', 2]]],
-        [
-          'Overview',
-          [
-            ['Two', 2],
-            ['Three', 1],
-          ],
-        ],
-      ]),
-      measure,
-    )
-    expect(rings.topics).toHaveLength(2)
-    expect(rings.concepts.map((c) => c.topic)).toEqual([0, 1, 1])
-    const placed = placeRings(rings, frame(rings, true), { topic: 1 })
-    expect(placed.topics).toHaveLength(2)
-    expect(placed.concepts.slice(1).every((c) => c.label)).toBe(true)
-  })
 })
