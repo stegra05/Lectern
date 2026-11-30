@@ -9,7 +9,7 @@ import {
   sortFiles,
 } from '../src/sort.ts'
 
-describe('the kind a path names', () => {
+describe('file kind from path', () => {
   it.each([
     ['Vorlesung 03 Effectuation.pdf', 'slides'],
     ['Lecture_04_Lean_Startup.pdf', 'slides'],
@@ -28,7 +28,6 @@ describe('the kind a path names', () => {
     ['Zusammenfassung Entrepreneurship.pdf', 'notes'],
     ['Cheat sheet.pdf', 'notes'],
     ['Syllabus WS 25.pdf', 'organisation'],
-    // Found among the PDFs of real course folders.
     ['Klausuren/U\u0308bungen/Blatt05.pdf', 'exercise'],
     ['Lecture 3 - Organizational_Privacy.pdf', 'slides'],
     ['lecture/1_Organization.pdf', 'organisation'],
@@ -38,45 +37,28 @@ describe('the kind a path names', () => {
     ['training/Week 1_Training questions.pdf', 'exercise'],
     ['Week 3_Cost estimation - Training questions - Solutions.pdf', 'exercise-solution'],
     ['Analysis/Klausurtraining/WS11 Endterm.pdf', 'exam'],
-  ] as const)('%s is %s', (path, kind) => {
-    expect(kindFromName(path)).toBe(kind)
-  })
-
-  it.each([
-    'Introduction.pdf',
-    '01_Effectuation.pdf',
-    'Examples of business models.pdf',
-    'Sarasvathy 2001.pdf',
-    'Lösungen/03.pdf',
-    'Transcript_of_records.pdf',
-  ])('%s names no kind, so the decision model judges it', (path) => {
-    expect(kindFromName(path)).toBeNull()
-  })
+    ['Introduction.pdf', null],
+    ['01_Effectuation.pdf', null],
+    ['Examples of business models.pdf', null],
+    ['Sarasvathy 2001.pdf', null],
+    ['Lösungen/03.pdf', null],
+    ['Transcript_of_records.pdf', null],
+  ] as const)('%s -> %s', (path, kind) => expect(kindFromName(path)).toBe(kind))
 })
 
-describe('the kind the decision model chose', () => {
-  const answer = (choice: string, probability: number) =>
-    ({ type: 'choice', choice, probability }) as const
-
-  it('takes the chosen kind from the threshold on', () => {
-    expect(kindFromAnswer(answer('exam', SORT_THRESHOLD))).toBe('exam')
-    expect(kindFromAnswer(answer('reading', 0.9))).toBe('reading')
-  })
-
-  it('is unsure below the threshold, so the file stays out', () => {
-    expect(kindFromAnswer(answer('slides', SORT_THRESHOLD - 0.01))).toBeNull()
-  })
-
-  it('is unsure without an answer, or with one that names no kind', () => {
+describe('decision-model sorting and junk folders', () => {
+  it('respects SORT_THRESHOLD and handles refusals or unknown choices', () => {
+    const ans = (choice: string, probability: number) =>
+      ({ type: 'choice', choice, probability }) as const
+    expect(kindFromAnswer(ans('exam', SORT_THRESHOLD))).toBe('exam')
+    expect(kindFromAnswer(ans('reading', 0.9))).toBe('reading')
+    expect(kindFromAnswer(ans('slides', SORT_THRESHOLD - 0.01))).toBeNull()
     expect(kindFromAnswer({ type: 'refusal' })).toBeNull()
     expect(kindFromAnswer(undefined)).toBeNull()
-    expect(kindFromAnswer(answer('poem', 0.9))).toBeNull()
+    expect(kindFromAnswer(ans('poem', 0.9))).toBeNull()
   })
-})
 
-describe('what a name may decide', () => {
-  /** A decision model that reads the pages: rules about an exam are organisation, not an exam. */
-  const model = () => {
+  it('keeps non-course files out by name without calling the model, but verifies course candidates', async () => {
     const asked: string[] = []
     const decisions: DecisionsPort = {
       model: 'pages',
@@ -84,51 +66,37 @@ describe('what a name may decide', () => {
       decide: async ({ context, questions }) => {
         asked.push(context)
         expect(questions).toEqual([KIND_QUESTION])
-        const choice = context.includes('Bring a pen') ? 'organisation' : 'exam'
-        return [{ type: 'choice', choice, probability: 0.9 }]
+        return [
+          {
+            type: 'choice',
+            choice: context.includes('Bring a pen') ? 'organisation' : 'exam',
+            probability: 0.9,
+          },
+        ]
       },
     }
     const pdf: PdfPort = { readSlides: async () => [], renderSlides: async () => [] }
-    return { asked, ports: { decisions, pdf } }
-  }
-  const file = (path: string, lines: string[]) => ({
-    path,
-    bytes: new Uint8Array(),
-    pages: [lines],
-  })
-
-  it('lets no file in by its name: the first pages decide', async () => {
-    const { asked, ports } = model()
+    const file = (path: string, lines: string[]) => ({
+      path,
+      bytes: new Uint8Array(),
+      pages: [lines],
+    })
     expect(
-      await sortFiles(ports, [
+      await sortFiles({ decisions, pdf }, [
         file('Rules for the Summer 2022 exam.pdf', ['Bring a pen']),
         file('Exam Summer 2022.pdf', ['1) What is risk?']),
+        file('Übungen/Blatt 1.pdf', ['Name three risks']),
       ]),
-    ).toEqual(['organisation', 'exam'])
+    ).toEqual(['organisation', 'exam', 'exercise'])
     expect(asked).toHaveLength(2)
   })
 
-  it('keeps a file out by its name alone, without asking the model', async () => {
-    const { asked, ports } = model()
-    expect(await sortFiles(ports, [file('Übungen/Blatt 1.pdf', ['Name three risks'])])).toEqual([
-      'exercise',
-    ])
-    expect(asked).toEqual([])
-  })
-})
-
-describe('folders no course material lives in', () => {
   it.each([
-    'Practicals/2/.venv/lib/python3.12/site-packages/matplotlib/mpl-data/images/back.pdf',
-    'Projekt/build/body.pdf',
-    'Projekt/node_modules/some-package/docs/guide.pdf',
-    '.Trash/Lecture 1.pdf',
-  ])('%s is junk', (path) => {
-    expect(isJunkPath(path)).toBe(true)
-  })
-
-  it('leaves a course folder and a file that only sounds like one alone', () => {
-    expect(isJunkPath('Course/Week 1/build systems.pdf')).toBe(false)
-    expect(isJunkPath('Lecture 1.pdf')).toBe(false)
-  })
+    ['Practicals/2/.venv/lib/python3.12/site-packages/matplotlib/mpl-data/images/back.pdf', true],
+    ['Projekt/build/body.pdf', true],
+    ['Projekt/node_modules/some-package/docs/guide.pdf', true],
+    ['.Trash/Lecture 1.pdf', true],
+    ['Course/Week 1/build systems.pdf', false],
+    ['Lecture 1.pdf', false],
+  ])('isJunkPath(%s) -> %s', (path, junk) => expect(isJunkPath(path)).toBe(junk))
 })

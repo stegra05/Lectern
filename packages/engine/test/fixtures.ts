@@ -1,10 +1,4 @@
-/**
- * A small course and the scripts of the two models that "read" it. The writing model maps
- * each lecture and fills one form per planned card. It makes mistakes on purpose: a yes/no
- * question (repaired), a card that is too long (split), a term that never fits (dropped) and
- * a question the course already has (dropped at the end). The decision model answers the
- * closed questions and finds one card about the organisation of the course.
- */
+/** Shared course fixture and scripted models for build/library/checks tests. */
 
 import type { Answer, DecisionRequest, ModelRequest, Question } from '../src/ports.ts'
 
@@ -92,30 +86,24 @@ const F = {
 
 const fact = (text: string, slide: number, items = 0) => ({ text, slide, items })
 
-interface FixtureMap {
-  title: string
-  topics: {
-    name: string
-    concepts: { name: string; facts: { text: string; slide: number; items: number }[] }[]
-  }[]
-}
-
-/** The map each lecture should end up with. The scripted model reads it out slide by slide. */
-const MAPS: Record<string, FixtureMap> = {
+const MAPS: Record<
+  string,
+  {
+    title: string
+    topics: {
+      name: string
+      concepts: { name: string; facts: { text: string; slide: number; items: number }[] }[]
+    }[]
+  }
+> = {
   '01 Risk.pdf': {
     title: 'Risk and uncertainty',
     topics: [
       {
         name: 'Knight',
         concepts: [
-          {
-            name: 'risk',
-            facts: [fact(F.riskIs, 2), fact(F.riskTerm, 2), fact(F.riskCase, 2)],
-          },
-          {
-            name: 'uncertainty',
-            facts: [fact(F.uncertaintyIs, 3), fact(F.insurable, 5)],
-          },
+          { name: 'risk', facts: [fact(F.riskIs, 2), fact(F.riskTerm, 2), fact(F.riskCase, 2)] },
+          { name: 'uncertainty', facts: [fact(F.uncertaintyIs, 3), fact(F.insurable, 5)] },
         ],
       },
     ],
@@ -166,12 +154,9 @@ const KINDS: Record<string, string> = {
   [F.principles]: 'list',
   [F.loop]: 'sequence',
 }
-
 const LONG =
   'It means to ==start from who you are==, from what you know and from whom you know, and to let the means come first while the goals follow from the means at hand.'
 
-/** The first filled form per fact. */
-/** A past paper of the course, and what the scripted model makes of it. */
 export const EXAM = ['Exam Winter 2025/26', '1) What is risk according to Knight (1921)?']
 export const EXAM_ANSWER = 'Knight (1921): risk is an outcome whose probability can be calculated.'
 export const EXAM_GAP = 'Kickstarter funds a project only when it reaches its goal.'
@@ -202,7 +187,6 @@ const FILLS: Record<string, unknown> = {
     term: 'risk',
     extra: '',
   },
-  // Mistake: a yes/no question. Repaired.
   [F.uncertaintyIs]: {
     question: 'Is uncertainty an outcome whose probability cannot be calculated?',
     answer: 'An outcome whose ==probability cannot be calculated==.',
@@ -221,19 +205,16 @@ const FILLS: Record<string, unknown> = {
     items: ['bird in hand', 'affordable loss', 'crazy quilt', 'lemonade', 'pilot in the plane'],
     extra: '',
   },
-  // Mistake: an answer of 33 words. Split into two cards.
   [F.birdIs]: {
     question: 'What does the bird in hand principle tell a founder?',
     answer: LONG,
     extra: '',
   },
-  // Mistake: a term of nine words, in every attempt. Dropped.
   [F.birdMeans]: {
     question: 'Which principle puts means before goals?',
     term: 'the principle that the means come before the goals',
     extra: '',
   },
-  // Mistake: the very question lecture 1 already asks. Dropped at the end.
   [F.riskAgain]: {
     question: 'Knight (1921): what is risk?',
     answer: 'An outcome whose ==probability can be calculated==.',
@@ -255,19 +236,16 @@ const FILLS: Record<string, unknown> = {
     answer: 'By ==trying ideas out== before spending much.',
     extra: '',
   },
-  // About the organisation of the course. Dropped by the card check, never repaired.
   [F.examDate]: {
     question: 'When does the exam take place?',
     answer: 'On ==11 February==.',
     extra: '',
   },
-  // Mistake: the question leans on the slide. Sent back by the rule and reworded.
   [F.pivotIs]: {
     question: 'What does the slide say about a pivot?',
     answer: 'It changes the ==strategy== and keeps the vision.',
     extra: '',
   },
-  // Mistake: the answer only turns the question around, in every attempt. Dropped.
   [F.persevere]: {
     question: 'When does a venture persevere?',
     answer: 'A venture ==perseveres==.',
@@ -308,7 +286,6 @@ const SPLITS: Record<string, unknown> = {
 }
 
 export function script(request: ModelRequest): unknown {
-  // A past paper: its questions. Then the families, then one answer per family.
   if (request.context.startsWith('Exam paper:')) {
     return {
       questions: [
@@ -341,18 +318,17 @@ export function script(request: ModelRequest): unknown {
       : { answer: EXAM_ANSWER, items: 0, slide: 2, fromSlides: true }
   }
   const map = MAPS[/^Lecture file: (.+)$/m.exec(request.context)?.[1] ?? '']
-  const concepts = map?.topics.flatMap((topic) => topic.concepts) ?? []
-  // Reading one slide: the facts the map puts on it.
+  const concepts = map?.topics.flatMap((t) => t.concepts) ?? []
   if (request.task === 'read') {
     const slide = Number(/^Read slide (\d+) /.exec(request.prompt)![1])
-    const facts = concepts.flatMap((concept) =>
-      concept.facts
-        .filter((fact) => fact.slide === slide)
-        .map(({ text, items }) => ({ concept: concept.name, text, items })),
-    )
-    return { facts }
+    return {
+      facts: concepts.flatMap((c) =>
+        c.facts
+          .filter((f) => f.slide === slide)
+          .map(({ text, items }) => ({ concept: c.name, text, items })),
+      ),
+    }
   }
-  // Sorting the facts: the map itself, with the ids the prompt gave each fact.
   if (request.task === 'map') {
     const ids = new Map(
       [...request.prompt.matchAll(/^(F\d+) \(slide \d+\) [^:]+: (.+)$/gm)].map((m) => [
@@ -362,44 +338,46 @@ export function script(request: ModelRequest): unknown {
     )
     return {
       title: map!.title,
-      topics: map!.topics.map((topic) => ({
-        name: topic.name,
-        concepts: topic.concepts.map((concept) => ({
-          name: concept.name,
-          facts: concept.facts.map((fact) => ids.get(fact.text)!),
+      topics: map!.topics.map((t) => ({
+        name: t.name,
+        concepts: t.concepts.map((c) => ({
+          name: c.name,
+          facts: c.facts.map((f) => ids.get(f.text)!),
         })),
       })),
       repeats: [],
     }
   }
-  // Writing: one card for each fact the request names, tagged with its card type.
   if (request.task === 'fill') {
-    const cards = request.prompt
-      .split(/^Fact to test: /m)
-      .slice(1)
-      .map((block, i) => ({
-        card: String(i + 1),
-        cardType: /^Card type: ([^.]+)\./m.exec(block)![1]!,
-        ...(FILLS[/^(.+) \(slide \d+\)$/m.exec(block)![1]!] as object),
-      }))
-    return { cards }
+    return {
+      cards: request.prompt
+        .split(/^Fact to test: /m)
+        .slice(1)
+        .map((block, i) => ({
+          card: String(i + 1),
+          cardType: /^Card type: ([^.]+)\./m.exec(block)![1]!,
+          ...(FILLS[/^(.+) \(slide \d+\)$/m.exec(block)![1]!] as object),
+        })),
+    }
   }
-  const told = /^Fact to test: (.+) \(slide \d+\)$/m.exec(request.prompt)![1]!
-  return { repair: REPAIRS, split: SPLITS }[request.task][told]
+  return { repair: REPAIRS, split: SPLITS }[request.task][
+    /^Fact to test: (.+) \(slide \d+\)$/m.exec(request.prompt)![1]!
+  ]
 }
 
-/** The decision model: sure about most things, with a few doubts. */
 export function decisions(question: Question, request: DecisionRequest): Answer {
   if (question.type === 'choice') {
     const told = /^What kind of knowledge is this fact: "(.+)"$/.exec(question.ask)![1]!
     return { type: 'choice', choice: KINDS[told] ?? 'definition', probability: 1 }
   }
-  // Every fact is examinable, so a goal that cuts keeps the first facts of the map.
   if (question.type === 'score') return { type: 'score', score: 2 }
-  // The card check sees one card as its whole input. One card of lecture 4 trips it.
   if (question.statement.startsWith('This flashcard is about the organisation of the course')) {
-    const exam = request.context.includes('Question: When does the exam take place?')
-    return { type: 'predicate', probability: exam ? 0.97 : 0.02 }
+    return {
+      type: 'predicate',
+      probability: request.context.includes('Question: When does the exam take place?')
+        ? 0.97
+        : 0.02,
+    }
   }
   return { type: 'predicate', probability: 0.02 }
 }
