@@ -222,13 +222,17 @@ describe('the key, adding files, goal, delete and timeLeft', () => {
   })
 
   it('handles setGoal rollback and deleteCourse success/failure', async () => {
-    handlers.goal = (cmd) =>
-      cmd.type === 'goal' && cmd.goal === 'top'
+    const sent: unknown[] = []
+    handlers.goal = (cmd) => {
+      sent.push(cmd)
+      return cmd.type === 'goal' && cmd.goal === 'top'
         ? [failed('The course file cannot be written.')]
         : [{ type: 'goal', course: 'a', goal: 'pass' }]
+    }
     await useStore.getState().openCourse('a')
     await useStore.getState().setGoal('pass')
     expect(useStore.getState().goal).toBe('pass')
+    expect(sent).toEqual([{ type: 'goal', course: 'a', goal: 'pass' }])
     await useStore.getState().setGoal('top')
     expect(useStore.getState().goal).toBe('pass')
     expect(useStore.getState().failure?.message).toBe('The course file cannot be written.')
@@ -236,6 +240,7 @@ describe('the key, adding files, goal, delete and timeLeft', () => {
     handlers.delete = () => [failed('Lectern is making the cards of this course.')]
     await useStore.getState().deleteCourse()
     expect(useStore.getState().screen).toBe('course')
+    expect(useStore.getState().failure?.message).toBe('Lectern is making the cards of this course.')
     handlers.delete = () => [{ type: 'deleted', course: 'a' }]
     listed = 'after'
     await useStore.getState().deleteCourse()
