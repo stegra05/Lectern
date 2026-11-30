@@ -356,6 +356,7 @@ describe('layoutRings & wrapTitle', () => {
     expect(long.lines).toHaveLength(2)
     expect(long.lines[1]!.endsWith('…')).toBe(true)
     const word = wrapTitle('Wahrscheinlichkeitsrechnungsgrundlagen', measure)
+    expect(word.lines).toHaveLength(1)
     expect(word.lines[0]!.endsWith('…')).toBe(true)
     expect((measure(word.lines[0]!, 600) * 14) / 13).toBeLessThanOrEqual(2 * word.disc)
     const first = wrapTitle('Wahrscheinlichkeitsrechnungsgrundlagen und mehr', measure)
@@ -446,15 +447,20 @@ describe('placeRings & placePills', () => {
     expect(named(1.6)).toBeGreaterThan(named(1))
 
     const empty = layoutRings({ title: 'Empty', topics: [], cards: [] }, measure)
+    const emptyF = frame(empty, true)
     expect(empty.topics).toEqual([])
-    expect(placeRings(empty, frame(empty, true)).concepts).toEqual([])
+    expect(empty.concepts).toEqual([])
+    expect(Number.isFinite(empty.disc)).toBe(true)
+    expect(Number.isFinite(emptyF.k)).toBe(true)
+    expect(placeRings(empty, emptyF).concepts).toEqual([])
+
     const longName = 'A very long concept name that runs on and on without any end'
+    const longRings = layoutRings(lecture('Long', [['Topic', [[longName, 3]]]]), measure)
+    expect(longRings.concepts[0]!.width).toBeGreaterThan(LABEL_MAX)
     expect(
-      placeRings(
-        layoutRings(lecture('Long', [['Topic', [[longName, 3]]]]), measure),
-        frame(eff, true),
-      ).concepts[0]!.label!.width,
+      placeRings(longRings, frame(longRings, true)).concepts[0]!.label!.width,
     ).toBeLessThanOrEqual(LABEL_MAX)
+
     const twins = layoutRings(
       lecture('Twins', [
         ['Overview', [['One', 2]]],
@@ -468,12 +474,11 @@ describe('placeRings & placePills', () => {
       ]),
       measure,
     )
+    expect(twins.topics).toHaveLength(2)
     expect(twins.concepts.map((c) => c.topic)).toEqual([0, 1, 1])
-    expect(
-      placeRings(twins, frame(twins, true), { topic: 1 })
-        .concepts.slice(1)
-        .every((c) => c.label),
-    ).toBe(true)
+    const placedTwins = placeRings(twins, frame(twins, true), { topic: 1 })
+    expect(placedTwins.topics).toHaveLength(2)
+    expect(placedTwins.concepts.slice(1).every((c) => c.label)).toBe(true)
   })
 })
 
