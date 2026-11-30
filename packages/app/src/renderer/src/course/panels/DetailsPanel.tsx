@@ -5,7 +5,6 @@ import { euros, lectureColour, plural, two } from '../../lecture.ts'
 import { Segmented } from '../../ui/Segmented.tsx'
 import { DeleteCourse } from './DeleteCourse.tsx'
 
-/** Course details: what Lectern decided and the deck, or the statistics. */
 export function DetailsPanel({ close }: { close: ReactNode }) {
   const course = useStore((s) => s.course)
   const tab = useStore((s) => s.detailsTab)
@@ -36,15 +35,6 @@ export function DetailsPanel({ close }: { close: ReactNode }) {
   )
 }
 
-function LecChip({ number }: { number: number }) {
-  return (
-    <span className="lec-chip" style={{ background: lectureColour(number) }}>
-      {two(number)}
-    </span>
-  )
-}
-
-/** The goal, as the setup asks it, for the lectures still to come. */
 function GoalSection() {
   const goal = useStore((s) => s.goal)
   const setGoal = useStore((s) => s.setGoal)
@@ -83,7 +73,11 @@ function Decisions({ course }: { course: CourseView }) {
                   {i + 1}
                 </span>
                 <span>{d.text}</span>
-                {d.lecture !== null && <LecChip number={d.lecture} />}
+                {d.lecture !== null && (
+                  <span className="lec-chip" style={{ background: lectureColour(d.lecture) }}>
+                    {two(d.lecture)}
+                  </span>
+                )}
               </li>
             ))}
           </ol>
@@ -102,7 +96,6 @@ function Statistics({ course }: { course: CourseView }) {
   const leftSlides = lectures.reduce((n, l) => n + l.leftOut.length, 0)
   const allSlides = lectures.reduce((n, l) => n + l.slides, 0)
   const dropped = lectures.reduce((n, l) => n + l.dropped.length, 0)
-
   const cost = course.runs.reduce((n, r) => n + r.costEur, 0)
 
   return (

@@ -1,6 +1,6 @@
 import renderMathInElement from 'katex/contrib/auto-render'
 import 'katex/dist/katex.min.css'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Card, Lecture } from '../../../../shared/contract.ts'
 import { selectedCards, useStore } from '../../store.ts'
 import { lectureColour, plural, two } from '../../lecture.ts'
@@ -8,7 +8,6 @@ import { Icon } from '../../ui/Icon.tsx'
 import { SlideThumb } from '../SlideThumb.tsx'
 import { CardEditor } from './CardEditor.tsx'
 
-/** Plain names for the card roles of `design/cards/FIELDS.md`. */
 export const ROLE_NAMES: Record<string, string> = {
   definition: 'Definition',
   reverse: 'Reverse',
@@ -24,22 +23,42 @@ export const ROLE_NAMES: Record<string, string> = {
   'cloze-list': 'Fill the list',
 }
 
-export function roleName(role: string | undefined): string {
-  return (role && ROLE_NAMES[role]) || 'Card'
-}
+export const roleName = (role: string | undefined) => (role && ROLE_NAMES[role]) || 'Card'
 
-/** The cards of the map's selection: a concept, a topic or the whole lecture. */
 export function CardsPanel({ close }: { close: ReactNode }) {
   const course = useStore((s) => s.course)
   const view = useStore((s) => s.view)
   const editing = useStore((s) => s.editor !== null)
   const writeCard = useStore((s) => s.writeCard)
+  const [query, setQuery] = useState('')
+  const [prevScope, setPrevScope] = useState('')
+  const scope =
+    view.level === 'lecture' ? `${view.lecture}:${view.topic ?? ''}:${view.concept ?? ''}` : ''
+  if (scope !== prevScope) {
+    setPrevScope(scope)
+    if (query) setQuery('')
+  }
+
   if (!course || view.level !== 'lecture') return null
   if (editing) return <CardEditor close={close} />
   const lecture = course.lectures.find((l) => l.number === view.lecture)
   if (!lecture) return null
 
   const cards = selectedCards(lecture, view)
+  const q = query.trim().toLowerCase()
+  const shown = q
+    ? cards.filter((c) =>
+        [
+          c.fields.Front,
+          c.fields.Back,
+          c.fields.Text,
+          c.fields.Extra,
+          c.fields.Role,
+          roleName(c.fields.Role),
+          c.concept.name,
+        ].some((s) => s?.toLowerCase().includes(q)),
+      )
+    : cards
   const concept = view.concept
     ? lecture.topics.flatMap((t) => t.concepts).find((c) => c.id === view.concept)
     : undefined
@@ -50,9 +69,6 @@ export function CardsPanel({ close }: { close: ReactNode }) {
       : undefined
   const name = concept?.name ?? topic ?? lecture.title
   const crumb = concept || topic ? [lecture.title, concept ? topic : null] : ['Whole lecture']
-
-  // The concepts in view: a card of the student's own goes to the first, and the cards that
-  // were left out are found by their names.
   const inView = lecture.topics
     .filter((_, i) => view.topic === undefined || i === view.topic)
     .flatMap((t) => t.concepts)
@@ -71,16 +87,39 @@ export function CardsPanel({ close }: { close: ReactNode }) {
           {close}
         </div>
         <h1 className="cards-title">{name}</h1>
-        <p className="panel-note">{summary(cards)}</p>
+        <p className="panel-note">{q ? `${shown.length} of ${summary(cards)}` : summary(cards)}</p>
+        {cards.length > 0 && (
+          <div className="cards-filter">
+            <input
+              className="field"
+              aria-label="Filter cards"
+              placeholder="Filter cards..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Clear filter"
+                onClick={() => setQuery('')}
+              >
+                <Icon name="close" size={11} stroke={1.8} />
+              </button>
+            )}
+          </div>
+        )}
       </div>
       <div className="cards-body">
-        {cards.length > 0 && (
+        {shown.length > 0 ? (
           <ul className="panel-group">
-            {cards.map((card) => (
+            {shown.map((card) => (
               <CardRow key={card.id} card={card} lecture={lecture} course={course.id} />
             ))}
           </ul>
-        )}
+        ) : q ? (
+          <p className="panel-note">No matching cards.</p>
+        ) : null}
         {inView[0] && (
           <button
             type="button"
@@ -118,11 +157,9 @@ function summary(cards: Card[]): string {
   const slides = cards.map((c) => c.slide)
   const low = Math.min(...slides)
   const high = Math.max(...slides)
-  const from = low === high ? `slide ${low}` : `slides ${low} to ${high}`
-  return `${plural(cards.length, 'card')} from ${from}`
+  return `${plural(cards.length, 'card')} from ${low === high ? `slide ${low}` : `slides ${low} to ${high}`}`
 }
 
-/** The card's question as plain text. A cloze card is known by its sentence with gaps. */
 function questionOf(card: Card): string {
   const html =
     card.fields.Text !== undefined
@@ -142,7 +179,6 @@ function CardRow({ card, lecture, course }: { card: Card; lecture: Lecture; cour
         <span className="chip">{card.own ? 'Yours' : roleName(f.Role)}</span>
       </span>
       <span className="cards-text">
-        {/* The fields are the engine's own escaped HTML, as FIELDS.md defines them. */}
         {!cloze && <Tex as="b" className="cards-front" html={f.Front ?? ''} />}
         <Tex
           as="span"
@@ -163,10 +199,6 @@ function CardRow({ card, lecture, course }: { card: Card; lecture: Lecture; cour
   )
 }
 
-/**
- * A card field's HTML with its TeX typeset, the way Anki's MathJax reads `\( \)` and `\[ \]`.
- * KaTeX is bundled, so nothing is fetched, and a formula takes the colour of the text around it.
- */
 function Tex({ as: Tag, className, html }: { as: 'b' | 'span'; className: string; html: string }) {
   const ref = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -183,19 +215,14 @@ function Tex({ as: Tag, className, html }: { as: 'b' | 'span'; className: string
   return <Tag ref={ref} className={className} />
 }
 
-/** The cloze sentence with every deletion marked as the answer. */
-function clozeAnswer(text: string): string {
-  return text.replace(/\{\{c\d+::(.*?)\}\}/g, '<mark>$1</mark>')
-}
+const clozeAnswer = (text: string) => text.replace(/\{\{c\d+::(.*?)\}\}/g, '<mark>$1</mark>')
 
-/** The answer, with each list item led by its slot label when the role names its slots. */
 function answer(back: string, slots: string): string {
   if (!slots || !back.includes('<li')) return back
   const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html').body
   const labels = [...parse(slots).querySelectorAll('span')].map((s) => s.innerHTML)
   const body = parse(back)
   const items = [...body.querySelectorAll('li')]
-  // Chains give the known steps first; only label items one to one.
   if (labels.length !== items.length || labels.some((l) => !l)) return back
   items.forEach((li, i) => {
     li.innerHTML = `<span class="cards-slot">${labels[i]}:</span> ${li.innerHTML}`

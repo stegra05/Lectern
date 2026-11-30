@@ -25,6 +25,7 @@ const PATHS = {
   info: ['M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11z', 'M8 7.3v3.6', 'M8 5.1v.01'],
   doc: ['M4 2.5h5.5L12 5v8.5H4z', 'M9.5 2.5V5H12'],
   warning: ['M8 2.8 14 13H2z', 'M8 6.5v2.3', 'M8 11v.01'],
+  search: ['M7.25 2.75a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z', 'M10.6 10.6l2.9 2.9'],
 } as const
 
 export type IconName = keyof typeof PATHS
