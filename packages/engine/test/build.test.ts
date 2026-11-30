@@ -100,16 +100,57 @@ describe('building a course of two lectures, offline', () => {
       slides: 5,
       dropped: [],
     })
-    expect(lecture.topics[0]!.concepts.map((c) => [c.id, c.slides, c.facts.length])).toEqual([
-      ['risk', [2], 3],
-      ['uncertainty', [3, 5], 2],
+    expect(lecture.topics).toEqual([
+      {
+        name: 'Knight',
+        concepts: [
+          {
+            id: 'risk',
+            name: 'risk',
+            slides: [2],
+            facts: [
+              {
+                text: 'Risk is an outcome whose probability can be calculated or known.',
+                slide: 2,
+                kind: 'definition',
+                worth: 2,
+              },
+              {
+                text: 'An outcome with a calculable probability is called risk.',
+                slide: 2,
+                kind: 'definition',
+                worth: 2,
+              },
+              {
+                text: 'Opening a hairdresser shop is an example of risk.',
+                slide: 2,
+                kind: 'case',
+                worth: 2,
+              },
+            ],
+          },
+          {
+            id: 'uncertainty',
+            name: 'uncertainty',
+            slides: [3, 5],
+            facts: [
+              {
+                text: 'Uncertainty is an outcome whose probability cannot be calculated.',
+                slide: 3,
+                kind: 'definition',
+                worth: 2,
+              },
+              {
+                text: 'Risk can be insured, uncertainty cannot.',
+                slide: 5,
+                kind: 'contrast',
+                worth: 2,
+              },
+            ],
+          },
+        ],
+      },
     ])
-    expect(lecture.topics[0]!.concepts[0]!.facts[0]).toEqual({
-      text: 'Risk is an outcome whose probability can be calculated or known.',
-      slide: 2,
-      kind: 'definition',
-      worth: 2,
-    })
     expect(lecture.leftOut).toEqual([
       { slide: 1, reason: 'No testable fact on this slide' },
       { slide: 4, reason: 'No testable fact on this slide' },
@@ -190,6 +231,9 @@ describe('building a course of two lectures, offline', () => {
       'extra',
     ])
     expect(JSON.stringify(fill.schema)).toContain('At most 20 words. Never a yes/no question.')
+    expect(fill.prompt).toContain('Concept: uncertainty')
+    expect(fill.prompt).toContain('Card type: contrast.')
+    expect(fill.prompt).toContain('An example of this card type, from another course:')
     for (const req of h.model.requests) {
       expect(req.schema).toMatchObject({ type: 'object', additionalProperties: false })
       expect(JSON.stringify(req.schema)).not.toMatch(/\$schema|minimum|maximum|minLength|maxItems/)
@@ -221,13 +265,19 @@ describe('building a course of two lectures, offline', () => {
     })
     const cloze = await card('02', '02-effectual-principles-cloze-list-1')
     expect(cloze.slots.role).toBe('cloze-list')
-    expect(cloze.fields).toMatchObject({
+    expect(cloze.fields).toEqual({
       Text: "Sarasvathy's effectual principles:<ul><li>{{c1::bird in hand}}</li><li>{{c2::affordable loss}}</li><li>{{c3::crazy quilt}}</li><li>{{c4::lemonade}}</li><li>{{c5::pilot in the plane}}</li></ul>",
       Role: 'cloze-list',
       Typed: '',
       Lecture: '02',
       Topic: 'Effectuation',
       Source: 'Lecture 2, slide 2',
+      Asked: '',
+      Part: '',
+      Extra: '',
+      Excerpt: 'Bird in hand Affordable loss',
+      Slide: '<img src="l02-s02.png">',
+      Diagram: '',
       Key: 'effectual principles',
     })
   })
@@ -526,22 +576,21 @@ describe('resuming after cap stop and handling store write failure', () => {
     })
     expect([...lectures.keys()].sort()).toEqual(['01/cards.yaml', '01/lecture.json'])
     expect((await json<CourseFile>('course.json')).lectures.map((l) => l.number)).toEqual([1])
-    expect(await json<Run>('runs/001.json')).toMatchObject({
-      run: 1,
-      failed: true,
-      lectures: [1],
-      cards: 5,
-    })
+    const record = await json<Run>('runs/001.json')
+    expect(record).toMatchObject({ run: 1, failed: true, lectures: [1], cards: 5 })
+    expect(record.costUsd).toBeGreaterThan(0.35)
 
     const again = await run({ type: 'build', course: 'course' })
     expect(again.at(-1)).toMatchObject({
       type: 'built',
       lectures: [{ number: 2, title: 'Effectuation' }],
     })
+    expect(h.model.requests.length).toBeGreaterThan(0)
     expect(h.model.requests.every((r) => /^Lecture (file: 02|02) /.test(r.context))).toBe(true)
     const after = await snapshot(join(h.root, 'course/lectures'))
     for (const [path, bytes] of lectures) expect(after.get(path)!.equals(bytes), path).toBe(true)
     expect((await json<CourseFile>('course.json')).lectures.map((l) => l.number)).toEqual([1, 2])
+    expect(await json('runs/002.json')).toMatchObject({ run: 2, lectures: [2] })
     const lec2 = await json<Lecture>('lectures/02/lecture.json')
     expect(lec2.topics[0]!.concepts[2]).toMatchObject({ id: 'risk', since: 1 })
     expect(lec2.dropped).toContainEqual({

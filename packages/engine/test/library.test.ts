@@ -106,6 +106,7 @@ describe('a course from creation to its cards, through the boundary only, with t
         'failed',
       ),
     ).toMatchObject({ message: 'No course found in nowhere.' })
+    expect(await readdir(join(env.root, id, 'slides'))).toHaveLength(2)
 
     const nested = [
       { name: 'Course/Week 1/slides.pdf', data: pdfs.get('01 Risk.pdf')! },
@@ -357,6 +358,7 @@ describe('failing sort, case-insensitive folder safety and damaged courses', () 
       fix: 'Check the key in OPENAI_API_KEY, then add the files again.',
       reason: 'key',
     })
+    expect(await readdir(join(env.root, course, 'slides'))).toEqual(['Introduction.pdf'])
   })
 
   it('never overwrites case-variant manual folders and names damaged course files', async () => {
@@ -441,12 +443,36 @@ describe('PDFs that cannot be read, billed failures and offline model', () => {
     await writeFile(join(library, course, 'slides', '03 Locked.pdf'), locked)
     await mkdir(join(library, course, 'exams'))
     await writeFile(join(library, course, 'exams', 'Exam 2020.pdf'), locked)
+    await writeFile(join(library, course, 'exams', 'Exam 2021.pdf'), cut)
+    let opened = (await go({ type: 'course', course })) as Extract<
+      Awaited<ReturnType<typeof go>>,
+      { type: 'course' }
+    >
+    expect(opened.course.pending).toEqual([
+      { file: '01 Risk.pdf', number: 1, title: 'Risk', slides: 5 },
+      {
+        file: '02 Effectuation.pdf',
+        number: 2,
+        title: 'Effectuation',
+        slides: 0,
+        unreadable: 'damaged',
+      },
+      { file: '03 Locked.pdf', number: 3, title: 'Locked', slides: 0, unreadable: 'password' },
+    ])
+    expect(opened.course.exams).toEqual([
+      { file: 'Exam 2020.pdf', questions: null, unreadable: 'password' },
+      { file: 'Exam 2021.pdf', questions: null, unreadable: 'damaged' },
+    ])
+    expect(await go({ type: 'slide', course, lecture: 3, slide: 1 })).toMatchObject({
+      message: '03 Locked.pdf is protected by a password, so Lectern cannot read it.',
+    })
     expect(await go({ type: 'estimate', course })).toMatchObject({
       lectures: 1,
       unreadable: [
         { file: '02 Effectuation.pdf', why: 'damaged' },
         { file: '03 Locked.pdf', why: 'password' },
         { file: 'Exam 2020.pdf', why: 'password' },
+        { file: 'Exam 2021.pdf', why: 'damaged' },
       ],
     })
     expect(await go({ type: 'build', course, capUsd: 1 })).toMatchObject({
@@ -456,14 +482,16 @@ describe('PDFs that cannot be read, billed failures and offline model', () => {
     expect(await go({ type: 'build', course, capUsd: 1 })).toMatchObject({
       message: '02 Effectuation.pdf is damaged, so Lectern cannot read it.',
     })
-    await go({ type: 'move', course, file: '02 Effectuation.pdf', to: 'out' })
-    const opened = (await go({ type: 'course', course })) as Extract<
+    for (const file of ['02 Effectuation.pdf', 'Exam 2021.pdf'])
+      await go({ type: 'move', course, file, to: 'out' })
+    opened = (await go({ type: 'course', course })) as Extract<
       Awaited<ReturnType<typeof go>>,
       { type: 'course' }
     >
     expect(opened.course.pending).toMatchObject([
       { file: '03 Locked.pdf', number: 3, unreadable: 'password' },
     ])
+    expect(opened.course.exams.map((p) => p.file)).toEqual(['Exam 2020.pdf'])
   })
 
   it('records failed run cost and validates offline model output', async () => {
@@ -487,9 +515,9 @@ describe('PDFs that cannot be read, billed failures and offline model', () => {
     expect(
       await local.last({ type: 'build', course: 'failing', capUsd: 1 }, { model }),
     ).toMatchObject({ type: 'failed', message: 'The model ran out of room.' })
-    expect(
-      (await local.only({ type: 'course', course: 'failing' }, 'course')).course.runs,
-    ).toMatchObject([{ run: 1, failed: true, calls: 1, costUsd: 0.01 }])
+    const failedCourse = (await local.only({ type: 'course', course: 'failing' }, 'course')).course
+    expect(failedCourse.lectures).toEqual([])
+    expect(failedCourse.runs).toMatchObject([{ run: 1, failed: true, calls: 1, costUsd: 0.01 }])
 
     const reply = await offlineModel().complete({
       onUsage: () => undefined,
@@ -522,6 +550,7 @@ describe('PDFs that cannot be read, billed failures and offline model', () => {
     })
     const form = (reply as { cards: { cardType: string; question: string; answer: string }[] })
       .cards[0]!
+    expect(form.cardType).toBe('definition')
     expect(
       validateDraft(
         {
