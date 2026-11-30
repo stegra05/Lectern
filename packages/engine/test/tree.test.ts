@@ -166,7 +166,7 @@ describe('settleMap', () => {
 })
 
 describe('lecture ordering & fromGroups', () => {
-  it('orders lecture PDFs and assigns numbers without reading years or dates', () => {
+  it('orders lecture PDFs, assigns numbers, drops repeats, and rescues forgotten facts', () => {
     expect(
       inCourseOrder(['10 Legal.pdf', '2 Effectuation.pdf', 'notes.txt', '1 Intro.PDF']),
     ).toEqual(['1 Intro.PDF', '2 Effectuation.pdf', '10 Legal.pdf'])
@@ -178,9 +178,7 @@ describe('lecture ordering & fromGroups', () => {
     expect(assignNumbers([1], ['2026 Entrepreneurship.pdf'])).toEqual([2])
     expect(assignNumbers([], ['2026-03-01 Markets.pdf', '03.11.2025 Risk.pdf'])).toEqual([1, 2])
     expect(assignNumbers([1, 2], ['02 Effectuation v2.pdf', 'Guest.pdf'])).toEqual([3, 4])
-  })
 
-  it('places grouped facts, drops repeats, and rescues forgotten facts once', () => {
     const facts = [
       { concept: 'Growth phases', text: 'Greiner names five phases.', slide: 9, items: 5 },
       {

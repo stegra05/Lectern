@@ -56,8 +56,7 @@ describe('plan & budget', () => {
       'pass',
       preset,
     )
-    expect(first!.slots).toHaveLength(1)
-    expect(second!.slots).toHaveLength(3)
+    expect([first!.slots.length, second!.slots.length]).toEqual([1, 3])
 
     const even = topics(
       concept('a', ['definition', 'definition']),
@@ -183,8 +182,7 @@ describe('clashes, cost estimate, and preset', () => {
     expect([0, 0.02, 0.19, 0.25, 0.6, 0.7, 0.75, 1.3, 4].map(shownEuros)).toEqual([
       0, 0.05, 0.2, 0.25, 0.6, 0.7, 0.7, 1.5, 4,
     ])
-    const one = estimate(decks.slice(0, 1), 'top', prices)
-    expect(one.costEur).toBe(0.05)
+    expect(estimate(decks.slice(0, 1), 'top', prices).costEur).toBe(0.05)
   })
 
   it('validates all preset examples and covers all fact kinds', () => {

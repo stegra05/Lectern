@@ -84,18 +84,18 @@ const cards: Card[] = [
 const card = (id: string) => cards.find((c) => c.id === id)!
 const every = (list: Point[]) => new Map(list.map((p) => [p.id, cards]))
 const verdictsOf = (held: [Point, string][]): Verdicts => {
-  const verdicts: Verdicts = {}
+  const v: Verdicts = {}
   ingest(
     held.map(([point, id]) => ({ point: point.id, card: id, verdict: 'same' as const })),
     points,
     cards,
-    verdicts,
+    v,
   )
-  return verdicts
+  return v
 }
 
 describe('rubric assembly & validation', () => {
-  it('assigns ids and accepts fractional marks', () => {
+  it('assigns ids, accepts fractional marks, and rejects invalid papers', () => {
     expect(points.map((p) => p.id)).toEqual([
       'Summer 26/1/1',
       'Summer 26/2/1',
@@ -111,9 +111,7 @@ describe('rubric assembly & validation', () => {
       marks,
     }))
     expect(assemble('c', [fine]).points).toHaveLength(10)
-  })
 
-  it('rejects mismatched totals, duplicate names/numbers, invalid choices, and under-marked points', () => {
     expect(() => assemble('c', [{ ...paper, total: 12 }])).toThrow('carry 10 marks, the paper 12')
     expect(() => assemble('c', [paper, paper])).toThrow('Two paper files are named Summer 26')
     const twice = structuredClone(paper)
@@ -140,12 +138,11 @@ describe('rubric assembly & validation', () => {
 })
 
 describe('shortlist & verdicts', () => {
-  it('shortlists matching cards, caches verdicts by text, and ignores unknown/duplicate overrides', () => {
+  it('shortlists matching cards, caches verdicts by text, and picks best verdict per point', () => {
     const short = shortlist(points, cards, 2)
     expect(short.get(proposition.id)![0]!.id).toBe('vp')
     expect(short.get(loss.id)![0]!.id).toBe('loss')
     expect(short.get(proposition.id)!.length).toBeLessThanOrEqual(2)
-
     expect(pairKey(proposition, card('vp'))).toBe(pairKey(proposition, { ...card('vp') }))
     expect(pairKey(proposition, { ...card('vp'), answer: 'Other' })).not.toBe(
       pairKey(proposition, card('vp')),
@@ -154,9 +151,8 @@ describe('shortlist & verdicts', () => {
       pairKey(proposition, { id: 'b', question: 'What is', answer: 'x\ny' }),
     )
 
-    const all = open(points, short, {})
     const verdicts: Verdicts = {}
-    for (const { point, cards: list } of all) {
+    for (const { point, cards: list } of open(points, short, {})) {
       ingest(
         list.map((c) => ({ point: point.id, card: c.id, verdict: 'no' as const })),
         points,
@@ -184,21 +180,24 @@ describe('shortlist & verdicts', () => {
     expect(keepV[pairKey(proposition, card('vp'))]).toBe('partial')
     expect(() => ingest([{ ...label, point: 'x' }], points, cards, {})).toThrow('the point x')
     expect(() => ingest([{ ...label, card: 'y' }], points, cards, {})).toThrow('the card y')
-  })
 
-  it('counts only run shortlist/judge labels and picks best verdict per point', () => {
     const twin = { ...loss, id: 'Winter 25/2/1', paper: 'Winter 25' }
     const list = [proposition, loss, twin]
-    const short = new Map(list.map((p) => [p.id, [card('porter')]]))
-    const verdicts = verdictsOf([[loss, 'loss']])
+    const shortOne = new Map(list.map((p) => [p.id, [card('porter')]]))
     expect(
-      standings(list, considered(list, cards, short, []), verdicts).map((s) => s.verdict),
+      standings(list, considered(list, cards, shortOne, []), verdictsOf([[loss, 'loss']])).map(
+        (s) => s.verdict,
+      ),
     ).toEqual(['no', 'no', 'no'])
-    const found = considered(list, cards, short, [
+    const found = considered(list, cards, shortOne, [
       { point: loss.id, card: 'loss', verdict: 'same' },
     ])
     expect(found.get(twin.id)!.map((c) => c.id)).toEqual(['porter', 'loss'])
-    expect(standings(list, found, verdicts).map((s) => s.verdict)).toEqual(['no', 'same', 'same'])
+    expect(standings(list, found, verdictsOf([[loss, 'loss']])).map((s) => s.verdict)).toEqual([
+      'no',
+      'same',
+      'same',
+    ])
 
     const bestV = verdictsOf([[proposition, 'vp']])
     ingest(
@@ -223,23 +222,31 @@ describe('shortlist & verdicts', () => {
 })
 
 describe('coverage, intervals, and comparison', () => {
-  function exam(count: number, held: number[]) {
-    const questions = Array.from({ length: count }, (_, i) => ({
-      number: String(i + 1),
-      asks: `Q${i + 1}`,
-      marks: 2,
-      points: [
-        { knows: `Fact ${i + 1}.`, marks: 2, kind: 'recall' as const, basis: 'slides' as const },
-      ],
+  const exam = (count: number, held: number[]) =>
+    assemble('c', [
+      {
+        paper: 'p',
+        total: 2 * count,
+        choices: [],
+        questions: Array.from({ length: count }, (_, i) => ({
+          number: String(i + 1),
+          asks: `Q${i + 1}`,
+          marks: 2,
+          points: [
+            {
+              knows: `Fact ${i + 1}.`,
+              marks: 2,
+              kind: 'recall' as const,
+              basis: 'slides' as const,
+            },
+          ],
+        })),
+      },
+    ]).points.map((point, i) => ({
+      point,
+      verdict: held.includes(i) ? ('same' as const) : ('no' as const),
+      card: null,
     }))
-    return assemble('c', [{ paper: 'p', total: 2 * count, choices: [], questions }]).points.map(
-      (point, i) => ({
-        point,
-        verdict: held.includes(i) ? ('same' as const) : ('no' as const),
-        card: null,
-      }),
-    )
-  }
 
   it('caps question marks and picks best choice questions', () => {
     expect(
@@ -289,14 +296,14 @@ describe('coverage, intervals, and comparison', () => {
         questions: [essay('1'), essay('2')],
       },
     ])
-    const stand = (held: number[]) =>
-      rubric.points.map((point, i) => ({
+    const stand = (pts: Point[], held: number[]) =>
+      pts.map((point, i) => ({
         point,
         verdict: held.includes(i) ? ('same' as const) : ('no' as const),
         card: null,
       }))
-    expect(coverage(stand([0, 2]))).toBe(0.5)
-    expect(coverage(stand([2, 3]))).toBe(1)
+    expect(coverage(stand(rubric.points, [0, 2]))).toBe(0.5)
+    expect(coverage(stand(rubric.points, [2, 3]))).toBe(1)
 
     const paper3 = assemble('c', [
       {
@@ -311,15 +318,11 @@ describe('coverage, intervals, and comparison', () => {
         })),
       },
     ])
-    const stand3 = (held: number[]) =>
-      paper3.points.map((point, i) => ({
-        point,
-        verdict: held.includes(i) ? ('same' as const) : ('no' as const),
-        card: null,
-      }))
-    expect([coverage(stand3([2])), coverage(stand3([0, 2])), coverage(stand3([0, 1, 2]))]).toEqual([
-      0.5, 1, 1,
-    ])
+    expect([
+      coverage(stand(paper3.points, [2])),
+      coverage(stand(paper3.points, [0, 2])),
+      coverage(stand(paper3.points, [0, 1, 2])),
+    ]).toEqual([0.5, 1, 1])
   })
 
   it('computes deterministic bootstrap intervals and paired comparisons', () => {

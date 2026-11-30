@@ -202,20 +202,15 @@ describe('the fields of a stored card', () => {
         Back: '<ul><li>It protects <mark>the code</mark>.</li><li>So the idea can be rebuilt.</li></ul>',
       },
     ],
-  ])('formats %s', (_, over, expected) => {
-    expect(fields(over)).toMatchObject(expected)
-  })
+  ])('formats %s', (_, over, expected) => expect(fields(over)).toMatchObject(expected))
 
-  it('escapes topic & concept and omits Diagram on non-diagram cards', () => {
+  it('escapes topic & concept, omits Diagram on non-diagram cards, and quotes excerpt <= 30 words', () => {
     const f = built(draft({}), {
       ...place,
       lecture: { number: 2, title: 'T & <U>' },
       concept: { id: 'x', name: 'a < b & c' },
     }).fields
     expect(f).toMatchObject({ Topic: 'T &amp; &lt;U&gt;', Key: 'a &lt; b &amp; c', Diagram: '' })
-  })
-
-  it('quotes matching slide excerpt up to 30 words', () => {
     expect(fields({}).Excerpt).toBe(
       'Bird in hand Start from who you are, what you know and whom you know',
     )
@@ -308,7 +303,7 @@ describe('text helpers', () => {
     ['α-Fehler', 'α-fehler'],
   ])('slug(%s) -> %s', (input, expected) => expect(slug(input)).toBe(expected))
 
-  it('conceptId keeps symbols distinct and normalizes spacing/case', () => {
+  it('conceptId, words and slideRange', () => {
     const ids = ['C', 'C++', 'C#', 'p < 0.05', 'p > 0.05', 'α-Fehler', 'β-Fehler', 'Σ'].map(
       conceptId,
     )
@@ -317,9 +312,6 @@ describe('text helpers', () => {
     expect(conceptId('Bird in hand')).toBe('bird-in-hand')
     expect(conceptId('++')).toMatch(/^[0-9a-f]{6}$/)
     for (const id of ids) expect(id).not.toMatch(/\s/)
-  })
-
-  it('words and slideRange', () => {
     expect(words('Why is x < 5 and y > 3 here')).toBe(10)
     expect(words('Why is <sub>x</sub> ==small==')).toBe(4)
     expect(slideRange([4])).toBe('slide 4')

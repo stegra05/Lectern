@@ -123,122 +123,147 @@ describe('valid drafts across all roles', () => {
 })
 
 describe('hard limits, yes/no, roles and markup', () => {
-  it('enforces word, bullet, and extra limits', () => {
-    expect(problems({ front: `What ${words(19)}` })).toEqual([])
-    expect(problems({ front: `What ${words(20)}` })).toEqual([
-      'front has 21 words; the limit is 20',
-    ])
-    expect(problems({ answers: [`==probability== ${words(24)}`] })).toEqual([])
-    expect(problems({ answers: [`==probability== ${words(25)}`] })).toEqual([
-      'the answer has 26 words; the limit is 25',
-    ])
-    expect(problems({ role: 'why', answers: [`probability ${words(13)}`, words(13)] })).toEqual([
-      'the answer has 27 words; the limit is 25',
-    ])
-    expect(problems({ role: 'name-two', slide: 20, answers: ['A', 'B', 'C'] })).toEqual([
-      'this role takes exactly 2 answers, got 3',
-      'the answer has 3 bullets; the limit is 2',
-    ])
-    expect(
-      problems({ role: 'chain', slide: 20, labels: ['A'], answers: ['B', 'C', 'D'] }),
-    ).toContain('the answer has 3 bullets; the limit is 2')
-    expect(problems({ extra: words(40) })).toEqual([])
-    expect(problems({ extra: words(41) })).toEqual(['extra has 41 words; the limit is 40'])
-    expect(problems({ front: `What is H<sub>2</sub>O ${words(17)}` })).toEqual([])
-  })
-
-  it.each([
-    'Is risk calculable?',
-    'Does Knight define risk?',
-    'Can risk be insured?',
-    '"Are" risks known?',
-    'Ist Risiko berechenbar?',
-  ])('rejects yes/no %s', (front) => {
-    expect(isYesNo(front)).toBe(true)
-    expect(problems({ front })).toContain('front is a yes/no question; ask what, which, why or how')
-  })
-
-  it.each([
-    'What is risk?',
-    'Which outcome is calculable?',
-    'Why is risk insurable?',
-    'Was ist Risiko?',
-    'Knight: what is risk?',
-  ])('allows %s', (front) => expect(isYesNo(front)).toBe(false))
-
-  it('checks role shapes, marks, labels, and field contract bounds', () => {
-    expect(problems({ role: 'essay' })[0]).toMatch(/^role "essay" does not exist/)
-    expect(
-      problems({ role: 'contrast', slide: 25, labels: ['A', 'B'], answers: ['only one'] }),
-    ).toEqual(['this role takes exactly 2 answers, got 1'])
-    expect(problems({ role: 'contrast', slide: 25, labels: [], answers: ['a', 'b'] })).toEqual([
-      'this role takes exactly 2 labels, got 0',
-    ])
-    expect(problems({ labels: ['Risk'] })).toEqual(['this role takes none labels, got 1'])
-    expect(problems({ answers: ['An outcome whose probability can be calculated.'] })).toEqual([
-      'wrap the key term of the answer as ==term==',
-    ])
-    expect(problems({ answers: ['An ==outcome== whose ==probability== is known.'] })).toEqual([
-      'mark at most one key term per answer, as ==term==',
-    ])
-    expect(
-      problems({ role: 'reverse', answers: ['the risk that an outcome is calculable'] }),
-    ).toEqual(['the answer must be one term of at most 5 words'])
-    expect(
-      problems({
+  it.each<[string, Partial<Draft>, string[]]>([
+    ['front at limit', { front: `What ${words(19)}` }, []],
+    ['front over limit', { front: `What ${words(20)}` }, ['front has 21 words; the limit is 20']],
+    ['answer at limit', { answers: [`==probability== ${words(24)}`] }, []],
+    [
+      'answer over limit',
+      { answers: [`==probability== ${words(25)}`] },
+      ['the answer has 26 words; the limit is 25'],
+    ],
+    [
+      'why combined answer over limit',
+      { role: 'why', answers: [`probability ${words(13)}`, words(13)] },
+      ['the answer has 27 words; the limit is 25'],
+    ],
+    [
+      'name-two 3 answers',
+      { role: 'name-two', slide: 20, answers: ['A', 'B', 'C'] },
+      ['this role takes exactly 2 answers, got 3', 'the answer has 3 bullets; the limit is 2'],
+    ],
+    ['extra at limit', { extra: words(40) }, []],
+    ['extra over limit', { extra: words(41) }, ['extra has 41 words; the limit is 40']],
+    ['sub/sup ignored in word count', { front: `What is H<sub>2</sub>O ${words(17)}` }, []],
+    [
+      'contrast wrong answers',
+      { role: 'contrast', slide: 25, labels: ['A', 'B'], answers: ['only one'] },
+      ['this role takes exactly 2 answers, got 1'],
+    ],
+    [
+      'contrast missing labels',
+      { role: 'contrast', slide: 25, labels: [], answers: ['a', 'b'] },
+      ['this role takes exactly 2 labels, got 0'],
+    ],
+    ['definition with labels', { labels: ['Risk'] }, ['this role takes none labels, got 1']],
+    [
+      'missing mark',
+      { answers: ['An outcome whose probability can be calculated.'] },
+      ['wrap the key term of the answer as ==term=='],
+    ],
+    [
+      'double mark',
+      { answers: ['An ==outcome== whose ==probability== is known.'] },
+      ['mark at most one key term per answer, as ==term=='],
+    ],
+    [
+      'reverse >5 words',
+      { role: 'reverse', answers: ['the risk that an outcome is calculable'] },
+      ['the answer must be one term of at most 5 words'],
+    ],
+    [
+      'label >4 words',
+      {
         role: 'contrast',
         slide: 25,
         labels: ['Causation as taught in class', 'Effectuation'],
         answers: ['a', 'b'],
-      }),
-    ).toEqual(['a label has more than 4 words'])
+      },
+      ['a label has more than 4 words'],
+    ],
+    [
+      'chain >4 labels',
+      { role: 'chain', slide: 20, labels: ['A', 'B', 'C', 'D', 'E'], answers: ['Lemonade'] },
+      ['this role takes 1 to 4 labels, got 5'],
+    ],
+    [
+      'bare < and > in TeX',
+      { front: 'When is \\(a<b\\) true?', answers: ['When ==\\(c>d\\)== holds.'] },
+      [],
+    ],
+    [
+      'HTML tag rejected',
+      { front: 'What is <b>risk</b>?' },
+      ['no HTML tags except <sub> and <sup>'],
+    ],
+    [
+      'Markdown rejected',
+      { answers: ['An outcome with **known** ==probability==.'] },
+      ['no Markdown; mark the key term as ==term=='],
+    ],
+    [
+      'newline rejected',
+      { answers: ['An outcome\nwith known ==probability==.'] },
+      ['no line breaks; one slot holds one line'],
+    ],
+    [
+      'dollar math rejected',
+      { extra: 'With $p_i$ known.' },
+      ['write inline maths as \\( \\), not with $'],
+    ],
+    [
+      'cloze outside cloze role',
+      { front: 'What is {{c1::risk}}?' },
+      ['cloze deletions belong to the roles cloze and cloze-list'],
+    ],
+    [
+      'bad slide',
+      { slide: 99 },
+      ['slide 99 is not a slide of this concept; use one of: 14, 20, 25, 30'],
+    ],
+  ])('%s', (_, over, expected) => expect(problems(over)).toEqual(expected))
+
+  it('checks chain bullets, unknown role, role bounds, and word counting', () => {
     expect(
-      problems({
-        role: 'chain',
-        slide: 20,
-        labels: ['A', 'B', 'C', 'D', 'E'],
-        answers: ['Lemonade'],
-      }),
-    ).toEqual(['this role takes 1 to 4 labels, got 5'])
+      problems({ role: 'chain', slide: 20, labels: ['A'], answers: ['B', 'C', 'D'] }),
+    ).toContain('the answer has 3 bullets; the limit is 2')
+    expect(problems({ role: 'essay' })[0]).toMatch(/^role "essay" does not exist/)
     for (const [role, spec] of Object.entries(ROLE_SPECS)) {
       expect(spec.labels[1] + (role === 'chain' ? spec.answers[1] : 0)).toBeLessThanOrEqual(6)
       if (spec.back === 'list') expect(spec.answers[1]).toBeLessThanOrEqual(2)
     }
-  })
-
-  it('allows bare < / > and rejects model-written markup', () => {
-    expect(
-      problems({ front: 'When is \\(a<b\\) true?', answers: ['When ==\\(c>d\\)== holds.'] }),
-    ).toEqual([])
     expect(countWords('Is a<b and c>d true')).toBe(5)
     expect(countWords('What is <b class="x">risk</b>?')).toBe(3)
-    expect(problems({ front: 'What is <b>risk</b>?' })).toEqual([
-      'no HTML tags except <sub> and <sup>',
-    ])
-    expect(problems({ answers: ['An outcome with **known** ==probability==.'] })).toEqual([
-      'no Markdown; mark the key term as ==term==',
-    ])
-    expect(problems({ answers: ['An outcome\nwith known ==probability==.'] })).toEqual([
-      'no line breaks; one slot holds one line',
-    ])
-    expect(problems({ extra: 'With $p_i$ known.' })).toEqual([
-      'write inline maths as \\( \\), not with $',
-    ])
-    expect(problems({ front: 'What is {{c1::risk}}?' })).toEqual([
-      'cloze deletions belong to the roles cloze and cloze-list',
-    ])
+  })
+
+  it.each([
+    ['Is risk calculable?', true],
+    ['Does Knight define risk?', true],
+    ['Can risk be insured?', true],
+    ['"Are" risks known?', true],
+    ['Ist Risiko berechenbar?', true],
+    ['What is risk?', false],
+    ['Which outcome is calculable?', false],
+    ['Why is risk insurable?', false],
+    ['Was ist Risiko?', false],
+    ['Knight: what is risk?', false],
+  ])('isYesNo(%s) -> %s', (front, bad) => {
+    expect(isYesNo(front)).toBe(bad)
+    expect(
+      problems({ front }).includes('front is a yes/no question; ask what, which, why or how'),
+    ).toBe(bad)
   })
 })
 
-describe('cloze, provenance, code, tooLong, saysNothing and leansOnSlides', () => {
+describe('cloze, code, tooLong, saysNothing and leansOnSlides', () => {
   const cloze = (front: string) => problems({ role: 'cloze', front, answers: [] })
+  const nDel = (n: number) =>
+    `List: ${Array.from({ length: n }, (_, i) => `{{c${i + 1}::probability ${i}}}`).join(', ')}.`
 
   it('validates cloze deletions and cloze-list items', () => {
     expect(cloze('Risk is an outcome.')).toEqual([
       'a cloze needs at least one deletion written as {{c1::item}}',
     ])
-    const nDel = (n: number) =>
-      `List: ${Array.from({ length: n }, (_, i) => `{{c${i + 1}::probability ${i}}}`).join(', ')}.`
     expect(cloze(nDel(5))).toEqual([])
     expect(cloze(nDel(6))).toEqual(['the cloze has 6 deletions; the limit is 5'])
     expect(cloze('Risk has a {{c1::probability}} that is {{c1::calculated}}.')).toEqual([
@@ -271,13 +296,9 @@ describe('cloze, provenance, code, tooLong, saysNothing and leansOnSlides', () =
     expect(problems({ ...list, answers: ['std::vector', 'lemonade'] })).toEqual([
       'the item "std::vector" holds "::", which Anki reads as a hint; write it without "::"',
     ])
-    expect(problems({ slide: 99 })).toEqual([
-      'slide 99 is not a slide of this concept; use one of: 14, 20, 25, 30',
-    ])
   })
 
   it('validates code cards and slide listing copying', () => {
-    const listing = 'def find(xs, target):\n    lo, hi = 0, len(xs) - 1\n    return -1'
     const withCode: Source = {
       slides: [40, 41],
       slideText: (n) =>
@@ -294,11 +315,12 @@ describe('cloze, provenance, code, tooLong, saysNothing and leansOnSlides', () =
           front: 'What does this return?',
           labels: ['Returns'],
           answers: ['index or -1'],
-          code: listing,
+          code: 'def find(xs, target):\n    lo, hi = 0, len(xs) - 1\n    return -1',
           ...over,
         }),
         withCode,
       )
+    const lines = (n: number) => Array.from({ length: n }, () => 'return -1').join('\n')
     expect(check()).toEqual([])
     expect(check({ code: '' })).toEqual(['a code card needs the listing in the code slot'])
     expect(problems({ code: 'x = 1' })).toEqual([
@@ -308,7 +330,6 @@ describe('cloze, provenance, code, tooLong, saysNothing and leansOnSlides', () =
       'copy the listing from slide 40 line by line; a line is not on the slide',
     ])
     expect(check({ slide: 41, code: 'while True:\n    pass' })).toEqual([])
-    const lines = (n: number) => Array.from({ length: n }, () => 'return -1').join('\n')
     expect(check({ code: lines(16) })).toEqual([])
     expect(check({ code: lines(17) })).toEqual(['the listing has 17 lines; the limit is 16'])
     expect(check({ slide: 41, code: 'x'.repeat(61) })).toEqual([
@@ -334,95 +355,106 @@ describe('cloze, provenance, code, tooLong, saysNothing and leansOnSlides', () =
       false,
     )
 
-    const nothing = (over: Partial<Draft>) => saysNothing(draft(over))
-    expect(
-      nothing({ role: 'case', front: 'Kickstarter: for whom?', answers: ['Kickstarter'] }),
-    ).toEqual(['the question already contains its answer "Kickstarter"; ask without naming it'])
-    expect(
-      nothing({
-        role: 'reverse',
-        front: 'Which growth strategy sells new products?',
-        answers: ['product development strategy'],
-      }),
-    ).toEqual([])
-    expect(
-      nothing({
-        front: 'What role does education play?',
-        answers: ['==Education== is important.'],
-      }),
-    ).toEqual(['the answer only repeats the question; say what the slide adds'])
-    expect(
-      nothing({
-        front: 'What can clustering lead to?',
-        answers: ['Clustering can lead to ==inequality==.'],
-      }),
-    ).toEqual([])
-    expect(
-      nothing({
-        role: 'why',
-        front: 'Why do most ventures fail within five years?',
-        answers: ['50 to 80 percent fail.'],
-      }),
-    ).toEqual([])
-    expect(
-      nothing({
-        front: 'What is venture capital?',
-        answers: ['==Venture capital== is a professionally managed pool of equity capital.'],
-      }),
-    ).toEqual([
-      '"Venture capital" is marked but the question already names it; mark the words that answer the question',
-    ])
-    expect(
-      nothing({
-        front: 'What is venture capital?',
-        answers: ['A ==professionally managed pool== of equity capital.'],
-      }),
-    ).toEqual([])
-    expect(
-      nothing({
-        front: 'Bird in hand: what does a founder start from?',
-        answers: ['From ==who you are==, what you know.'],
-      }),
-    ).toEqual([])
-    expect(
-      nothing({
-        role: 'contrast',
-        slide: 25,
-        front: 'How do they differ?',
-        labels: ['Buying', 'Building'],
-        answers: ['Buying', 'Building it'],
-      }),
-    ).toEqual([
-      'the value of "Buying" only repeats its label; say what holds for that side',
-      'the value of "Building" only repeats its label; say what holds for that side',
-    ])
-    expect(
-      nothing({
-        role: 'contrast',
-        slide: 25,
-        front: 'Overdone?',
-        labels: ['Overdone', 'Not overdone'],
-        answers: ['some', 'Not stated'],
-      }),
-    ).toEqual(['the side "Not overdone" has no value; a contrast needs what holds for each side'])
-    expect(
-      nothing({
-        role: 'contrast',
-        slide: 25,
-        front: 'Correlated?',
-        labels: ['A', 'B'],
-        answers: ['not correlated', 'Not correlated'],
-      }),
-    ).toEqual(['both sides have the same value; a contrast needs two different values'])
-    expect(
-      nothing({
-        role: 'contrast',
-        slide: 25,
-        front: 'Collateral?',
-        labels: ['Debt', 'Equity'],
-        answers: ['requires collateral', 'requires no collateral'],
-      }),
-    ).toEqual([])
+    const cases: [Partial<Draft>, string[]][] = [
+      [
+        { role: 'case', front: 'Kickstarter: for whom?', answers: ['Kickstarter'] },
+        ['the question already contains its answer "Kickstarter"; ask without naming it'],
+      ],
+      [
+        {
+          role: 'reverse',
+          front: 'Which growth strategy sells new products?',
+          answers: ['product development strategy'],
+        },
+        [],
+      ],
+      [
+        { front: 'What role does education play?', answers: ['==Education== is important.'] },
+        ['the answer only repeats the question; say what the slide adds'],
+      ],
+      [
+        {
+          front: 'What can clustering lead to?',
+          answers: ['Clustering can lead to ==inequality==.'],
+        },
+        [],
+      ],
+      [
+        {
+          role: 'why',
+          front: 'Why do most ventures fail within five years?',
+          answers: ['50 to 80 percent fail.'],
+        },
+        [],
+      ],
+      [
+        {
+          front: 'What is venture capital?',
+          answers: ['==Venture capital== is a professionally managed pool of equity capital.'],
+        },
+        [
+          '"Venture capital" is marked but the question already names it; mark the words that answer the question',
+        ],
+      ],
+      [
+        {
+          front: 'What is venture capital?',
+          answers: ['A ==professionally managed pool== of equity capital.'],
+        },
+        [],
+      ],
+      [
+        {
+          front: 'Bird in hand: what does a founder start from?',
+          answers: ['From ==who you are==, what you know.'],
+        },
+        [],
+      ],
+      [
+        {
+          role: 'contrast',
+          slide: 25,
+          front: 'How do they differ?',
+          labels: ['Buying', 'Building'],
+          answers: ['Buying', 'Building it'],
+        },
+        [
+          'the value of "Buying" only repeats its label; say what holds for that side',
+          'the value of "Building" only repeats its label; say what holds for that side',
+        ],
+      ],
+      [
+        {
+          role: 'contrast',
+          slide: 25,
+          front: 'Overdone?',
+          labels: ['Overdone', 'Not overdone'],
+          answers: ['some', 'Not stated'],
+        },
+        ['the side "Not overdone" has no value; a contrast needs what holds for each side'],
+      ],
+      [
+        {
+          role: 'contrast',
+          slide: 25,
+          front: 'Correlated?',
+          labels: ['A', 'B'],
+          answers: ['not correlated', 'Not correlated'],
+        },
+        ['both sides have the same value; a contrast needs two different values'],
+      ],
+      [
+        {
+          role: 'contrast',
+          slide: 25,
+          front: 'Collateral?',
+          labels: ['Debt', 'Equity'],
+          answers: ['requires collateral', 'requires no collateral'],
+        },
+        [],
+      ],
+    ]
+    for (const [over, expected] of cases) expect(saysNothing(draft(over))).toEqual(expected)
   })
 
   it.each([
