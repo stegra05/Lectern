@@ -59,7 +59,7 @@ deck and scores the answers.
 The default model is `gpt-6-luna`: one build with `gpt-6.1-terra` held 47.5% of the dev marks for
 about seven times the cost ([RFD 6](rfd/0006-money.md)).
 
-Engine tests: 255 pass, 2 skipped (live only, `LECTERN_LIVE=1`).
+Engine tests: 261 pass, 2 skipped (live only, `LECTERN_LIVE=1`).
 
 ## App
 
