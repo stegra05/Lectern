@@ -18,9 +18,7 @@ code works and `design/KIT.md` for interface work. A change that alters a decisi
 RFD, and a change that alters what `docs/status.md` says updates it, in the same PR. Anything
 still to do is an issue, never a note in a doc.
 
-What comes next is on the roadmap board: one issue per piece of work, each with "Done when"
-criteria, a type, Area, Size and, in the current release, a Priority; releases are milestones.
-The `roadmap` skill in `.claude/skills/` says how to read and change it, and its `board.sh` does
+What comes next is on the roadmap board. The `roadmap` skill in `.claude/skills/` says how to read and change it, and its `board.sh` does
 the work. Start only issues from the Agent queue view (`board.sh view "Agent queue"`) and set
 them to In progress; a Decision, a Verify or anything labelled `costs money` waits for Steffen's
 yes. A PR names its issue with "Closes #N", which moves it to In review, and to Done on merge.
@@ -41,9 +39,8 @@ LECTERN_FAKE=1 pnpm --filter @lectern/engine cli build <course folder>   # also 
 ## Working rules
 
 - One concern per pull request, under 1,000 changed lines (whole-file deletions and renames
-  aside). Larger work is a stack: `gh stack init --base v3 <branch>`, `gh stack add <branch>`
-  per layer, `gh stack rebase` when the base moves, `gh stack submit` to open the PRs. The
-  `gh-stack` skill in `.claude/skills/` has the non-interactive flags and recovery steps.
+  aside). Larger work is a stack of PRs on `v3`; the `gh-stack` skill in `.claude/skills/` has the
+  commands, the non-interactive flags and recovery steps.
 - Commit messages: `type(scope): what changed`, types `feat fix docs build ci chore test refactor`,
   scopes `engine app design`.
 - Agents may push branches, open pull requests and merge them into `v3` once CI is green, every
