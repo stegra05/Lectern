@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lectern: lecture slides into an Anki deck you trust</title>
+    <meta
+      name="description"
+      content="Turn a semester of lecture PDFs and past exams into short, slide-backed Anki cards. Built locally with your own OpenAI key for under a euro per course."
+    />
+    <meta property="og:title" content="Lectern" />
+    <meta
+      property="og:description"
+      content="Turn a semester of lecture slides into one Anki deck."
+    />
+    <link rel="icon" type="image/svg+xml" href="assets/lectern-light.svg" />
+    <link rel="icon" type="image/png" href="assets/favicon.png" />
+    <link rel="preload" as="image" href="assets/layers/s1-scene-3840.webp" fetchpriority="high" />
+    <link rel="preload" as="image" href="assets/layers/s1-mid-3840.webp" fetchpriority="high" />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <div id="stage-loader" class="stage-loader" aria-hidden="true">
+      <img src="assets/lectern-light.svg" alt="" width="44" height="44" />
+    </div>
+
+    <header id="corner-header" class="corner-header" inert>
+      <a class="corner-brand" href="#top" id="brand-top" aria-label="Lectern, return to top">
+        <img src="assets/lectern-light.svg" alt="" width="26" height="26" />
+        <span>Lectern</span>
+      </a>
+      <button type="button" class="btn-solid" data-open-dialog="modal-download">Download</button>
+    </header>
+
+    <nav class="chapter-rail" id="chapter-rail" aria-label="Page sections">
+      <button type="button" class="rail-dot" data-chapter="0" aria-current="step">
+        <span class="rail-label">Lectern</span>
+      </button>
+      <button type="button" class="rail-dot" data-chapter="1">
+        <span class="rail-label">Courses</span>
+      </button>
+      <button type="button" class="rail-dot" data-chapter="2">
+        <span class="rail-label">Past exams</span>
+      </button>
+      <button type="button" class="rail-dot" data-chapter="3">
+        <span class="rail-label">Cards</span>
+      </button>
+      <button type="button" class="rail-dot" data-chapter="4">
+        <span class="rail-label">Download</span>
+      </button>
+    </nav>
+
+    <main id="stage" class="stage" aria-label="Lectern overview">
+      <div class="stage-frame" id="stage-frame">
+        <!-- Scene 1: Cover -->
+        <div class="scene" id="scene-1" data-scene="1">
+          <img
+            class="layer z-scene"
+            id="s1-scene"
+            src="assets/layers/s1-scene-3840.webp"
+            alt="Sunlit study room with pale plaster wall and stone desk"
+            width="1920"
+            height="1080"
+            fetchpriority="high"
+          />
+          <div class="cover-title-layer" id="s1-title-layer">
+            <p class="cover-tagline">Turn a semester of lecture slides into one Anki deck.</p>
+            <h1 class="cover-title" id="cover-title">LECTERN</h1>
+          </div>
+          <img
+            class="layer z-mid"
+            id="s1-mid"
+            src="assets/layers/s1-mid-3840.webp"
+            alt=""
+            width="1920"
+            height="1080"
+            fetchpriority="high"
+          />
+          <img
+            class="layer z-near"
+            id="s1-near-left"
+            src="assets/layers/s1-near-left-3840.webp"
+            alt=""
+            width="1920"
+            height="1080"
+          />
+          <img
+            class="layer z-near"
+            id="s1-near-right"
+            src="assets/layers/s1-near-right-3840.webp"
+            alt=""
+            width="1920"
+            height="1080"
+          />
+        </div>
+
+        <!-- Scene 2: Whole-Semester Course Track -->
+        <div class="scene" id="scene-2" data-scene="2">
+          <div class="scene-plane" id="s2-plane">
+            <img
+              class="layer z-scene"
+              id="s2-scene"
+              src="assets/layers/s2-scene-3840.webp"
+              alt="Stone desk with a winding track of coloured lecture blocks"
+              width="1920"
+              height="1080"
+            />
+            <canvas class="layer z-scene relight-canvas" id="s2-relight" aria-hidden="true"></canvas>
+          </div>
+          <img
+            class="layer z-mid"
+            id="s2-mid"
+            src="assets/layers/s2-mid-3840.webp"
+            alt=""
+            width="1920"
+            height="1080"
+          />
+          <img
+            class="layer z-near"
+            id="s2-near"
+            src="assets/layers/s2-near-3840.webp"
+            alt=""
+            width="1920"
+            height="1080"
+          />
+        </div>
+
+        <!-- Scene 3: Past Exams & Concept Rings -->
+        <div class="scene" id="scene-3" data-scene="3">
+          <div class="scene-plane" id="s3-plane">
+            <img
+              class="layer z-scene"
+              id="s3-scene"
+              src="assets/layers/s3-scene-3840.webp"
+              alt="Drafting table with concentric rings, tangerine spokes, and past exam sheets"
+              width="1920"
+              height="1080"
+            />
+            <canvas class="layer z-scene relight-canvas" id="s3-relight" aria-hidden="true"></canvas>
+          </div>
+          <img
+            class="layer z-mid"
+            id="s3-mid"
+            src="assets/layers/s3-mid-3840.webp"
+            alt=""
+            width="1920"
+            height="1080"
+          />
+          <img
+            class="layer z-near"
+            id="s3-near"
+            src="assets/layers/s3-near-3840.webp"
+            alt=""
+            width="1920"
+            height="1080"
+          />
+        </div>
+
+        <!-- Scene 4: Cards & Slide Provenance -->
+        <div class="scene" id="scene-4" data-scene="4">
+          <div class="scene-plane" id="s4-plane">
+            <img
+              class="layer z-scene"
+              id="s4-scene"
+              src="assets/layers/s4-scene-3840.webp"
+              alt="Clean white rounded study cards beside printed slide thumbnails"
+              width="1920"
+              height="1080"
+            />
+            <canvas class="layer z-scene relight-canvas" id="s4-relight" aria-hidden="true"></canvas>
+          </div>
+          <img
+            class="layer z-mid"
+            id="s4-mid"
+            src="assets/layers/s4-mid-3840.webp"
+            alt=""
+            width="1920"
+            height="1080"
+          />
+          <img
+            class="layer z-near"
+            id="s4-near"
+            src="assets/layers/s4-near-3840.webp"
+            alt=""
+            width="1920"
+            height="1080"
+          />
+        </div>
+
+        <!-- Scene 5: Closing Desk & Live App Inside the Laptop -->
+        <div class="scene" id="scene-5" data-scene="5">
+          <div class="scene-plane" id="s5-plane">
+            <img
+              class="layer z-scene"
+              id="s5-scene"
+              src="assets/layers/s5-scene-3840.webp"
+              alt="Sunlit stone desk with open silver laptop running Lectern and four coloured notebooks"
+              width="1920"
+              height="1080"
+            />
+            <div class="laptop-screen-mount" aria-hidden="true">
+              <img
+                src="assets/shots/09-formula-card-light.png"
+                alt=""
+                width="1100"
+                height="720"
+              />
+              <div class="laptop-glass-glare" id="laptop-glare"></div>
+            </div>
+          </div>
+          <img
+            class="layer z-mid"
+            id="s5-mid"
+            src="assets/layers/s5-mid-3840.webp"
+            alt=""
+            width="1920"
+            height="1080"
+          />
+          <img
+            class="layer z-near"
+            id="s5-near-left"
+            src="assets/layers/s5-near-left-3840.webp"
+            alt=""
+            width="1920"
+            height="1080"
+          />
+          <img
+            class="layer z-near"
+            id="s5-near-right"
+            src="assets/layers/s5-near-right-3840.webp"
+            alt=""
+            width="1920"
+            height="1080"
+          />
+        </div>
+
+        <!-- Physical Transition Wipes -->
+        <img
+          class="layer z-wipe"
+          id="wipe-vert"
+          src="assets/layers/w-vert-3840.webp"
+          alt=""
+          width="1920"
+          height="1080"
+        />
+        <img
+          class="layer z-wipe"
+          id="wipe-horiz"
+          src="assets/layers/w-horiz-3840.webp"
+          alt=""
+          width="1920"
+          height="1080"
+        />
+        <div class="door-leaf door-leaf-left" id="door-left" aria-hidden="true">
+          <div class="door-backer"></div>
+          <img
+            class="door-photo"
+            src="assets/layers/w-doors-left-3840.webp"
+            alt=""
+            width="1920"
+            height="1080"
+          />
+        </div>
+        <div class="door-leaf door-leaf-right" id="door-right" aria-hidden="true">
+          <div class="door-backer"></div>
+          <img
+            class="door-photo"
+            src="assets/layers/w-doors-right-3840.webp"
+            alt=""
+            width="1920"
+            height="1080"
+          />
+        </div>
+      </div>
+
+      <!-- Story Beats -->
+      <div class="beats-layer">
+        <article class="beat beat-top-left" id="beat-2" aria-labelledby="h-semester">
+          <h2 class="beat-heading" id="h-semester">One deck that grows all semester</h2>
+          <p class="beat-body">
+            Drop in your course folder as it is. Lectern sorts lectures from past exams, ignores
+            admin PDFs, and adds only new cards when next week's slides come out.
+          </p>
+          <button
+            type="button"
+            class="app-shot-card"
+            data-tilt-card
+            data-open-dialog="modal-preview"
+            data-tab="app"
+            data-shot="courses"
+            aria-label="Open full-size Courses screen"
+          >
+            <img
+              src="assets/shots/02-courses-lengths-1100x720-light.png"
+              alt="Lectern Courses screen showing winding coloured lecture tracks for multiple courses"
+              width="1100"
+              height="720"
+            />
+            <span class="shot-sheen" aria-hidden="true"></span>
+          </button>
+        </article>
+
+        <article class="beat beat-top-right" id="beat-3" aria-labelledby="h-exams">
+          <h2 class="beat-heading" id="h-exams">Past exams set the priority</h2>
+          <p class="beat-body">
+            Topics that keep showing up in old papers get cards first, answered straight from your
+            slides. Tested on four unseen exams, that lifted recallable marks from 31% to 49%.
+          </p>
+          <button
+            type="button"
+            class="app-shot-card"
+            data-tilt-card
+            data-open-dialog="modal-preview"
+            data-tab="app"
+            data-shot="setup"
+            aria-label="Open full-size course setup and past exams screen"
+          >
+            <img
+              src="assets/shots/04-files-and-goal-light.png"
+              alt="Lectern course setup panel with past exams upload and grade goal selector"
+              width="1100"
+              height="720"
+            />
+            <span class="shot-sheen" aria-hidden="true"></span>
+          </button>
+        </article>
+
+        <article class="beat beat-top-left" id="beat-4" aria-labelledby="h-cards">
+          <h2 class="beat-heading" id="h-cards">Short cards, linked to the slide</h2>
+          <p class="beat-body">
+            Every card stays short enough to recall in seconds, with key terms highlighted and the
+            original lecture slide one tap away. Cards sync to Anki once, so your edits stay yours.
+          </p>
+          <button
+            type="button"
+            class="app-shot-card"
+            data-tilt-card
+            data-open-dialog="modal-preview"
+            data-tab="app"
+            data-shot="rings"
+            aria-label="Open full-size lecture concept map and cards screen"
+          >
+            <img
+              src="assets/shots/09-formula-card-light.png"
+              alt="Lectern lecture concept map alongside cards with highlighted terms and formulas"
+              width="1100"
+              height="720"
+            />
+            <span class="shot-sheen" aria-hidden="true"></span>
+          </button>
+        </article>
+
+        <article class="beat beat-finale" id="beat-5" aria-labelledby="h-finale">
+          <h2 class="beat-heading" id="h-finale">Ready for your next course</h2>
+          <p class="beat-body">
+            Free, open source, and local on your machine with your own OpenAI key. You see the exact
+            cost before a run starts: a full 11-lecture course takes about €0.38.
+          </p>
+          <div class="beat-actions beat-actions-center">
+            <a
+              class="btn-solid btn-lg"
+              data-download-primary
+              href="https://github.com/stegra05/Lectern/releases"
+              >Download Lectern</a
+            >
+            <button
+              type="button"
+              class="btn-outline"
+              data-open-dialog="modal-preview"
+              data-tab="cards"
+            >
+              See app &amp; cards
+            </button>
+          </div>
+        </article>
+      </div>
+    </main>
+
+    <div class="scroll-track" id="scroll-track" aria-hidden="true"></div>
+
+    <!-- Preview Dialog: App Screens & Sample Anki Cards -->
+    <dialog id="modal-preview" class="sheet" closedby="any" aria-labelledby="modal-preview-title">
+      <div class="sheet-head">
+        <h2 class="sheet-title" id="modal-preview-title">Inside Lectern</h2>
+        <div class="segmented" role="tablist" aria-label="Preview mode">
+          <button type="button" role="tab" aria-selected="true" data-sheet-tab="app">App</button>
+          <button type="button" role="tab" aria-selected="false" data-sheet-tab="cards">
+            Sample cards
+          </button>
+        </div>
+        <button type="button" class="sheet-close" data-close-dialog aria-label="Close preview">
+          Close
+        </button>
+      </div>
+
+      <div class="sheet-body">
+        <section class="sheet-pane" data-pane="app">
+          <div class="tour-bar">
+            <div class="segmented" role="tablist" aria-label="App screens">
+              <button type="button" role="tab" aria-selected="true" data-tour-shot="courses">
+                Courses
+              </button>
+              <button type="button" role="tab" aria-selected="false" data-tour-shot="setup">
+                Setup
+              </button>
+              <button type="button" role="tab" aria-selected="false" data-tour-shot="run">
+                Building
+              </button>
+              <button type="button" role="tab" aria-selected="false" data-tour-shot="rings">
+                Cards
+              </button>
+            </div>
+            <div class="segmented" role="tablist" aria-label="App appearance">
+              <button type="button" role="tab" aria-selected="true" data-tour-theme="light">
+                Light
+              </button>
+              <button type="button" role="tab" aria-selected="false" data-tour-theme="dark">
+                Dark
+              </button>
+            </div>
+          </div>
+
+          <figure class="tour-figure">
+            <div class="tour-frame">
+              <img
+                id="tour-img"
+                src="assets/shots/02-courses-lengths-1100x720-light.png"
+                alt="Lectern Courses screen showing winding coloured lecture tracks"
+                width="1100"
+                height="720"
+              />
+            </div>
+            <figcaption class="sheet-copy" id="tour-caption">
+              Each course is one Anki deck laid out as a track that grows over the semester.
+            </figcaption>
+          </figure>
+        </section>
+
+        <section class="sheet-pane" data-pane="cards" hidden>
+          <div class="card-explorer">
+            <div class="card-picker" role="tablist" aria-label="Sample cards">
+              <button type="button" role="tab" aria-selected="true" data-sample="contrast">
+                <span class="lec-dot" style="--lec: #ff7a33">02</span>
+                <span>
+                  <strong>Contrast</strong>
+                  <small>Causation vs. effectuation · asked 5×</small>
+                </span>
+              </button>
+              <button type="button" role="tab" aria-selected="false" data-sample="formula">
+                <span class="lec-dot" style="--lec: #ffa3d1">03</span>
+                <span>
+                  <strong>Formula</strong>
+                  <small>Cauchy-Schwarz inequality · asked 4×</small>
+                </span>
+              </button>
+              <button type="button" role="tab" aria-selected="false" data-sample="cloze">
+                <span class="lec-dot" style="--lec: #a487ff">02</span>
+                <span>
+                  <strong>Cloze list</strong>
+                  <small>Sarasvathy's five principles · asked 6×</small>
+                </span>
+              </button>
+            </div>
+
+            <div class="card-stage">
+              <div class="card-stage-bar">
+                <div class="segmented" role="tablist" aria-label="Card side">
+                  <button type="button" role="tab" aria-selected="false" data-side="front">
+                    Front
+                  </button>
+                  <button type="button" role="tab" aria-selected="true" data-side="back">
+                    Back
+                  </button>
+                </div>
+                <div class="segmented" role="tablist" aria-label="Card theme">
+                  <button type="button" role="tab" aria-selected="true" data-card-theme="light">
+                    Light
+                  </button>
+                  <button type="button" role="tab" aria-selected="false" data-card-theme="night">
+                    Night
+                  </button>
+                </div>
+              </div>
+              <div class="anki-preview" id="anki-preview" data-card-theme="light"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </dialog>
+
+    <!-- Download Dialog -->
+    <dialog
+      id="modal-download"
+      class="sheet sheet-compact"
+      closedby="any"
+      aria-labelledby="modal-download-title"
+    >
+      <div class="sheet-head">
+        <h2 class="sheet-title" id="modal-download-title">Download Lectern</h2>
+        <button type="button" class="sheet-close" data-close-dialog aria-label="Close download">
+          Close
+        </button>
+      </div>
+      <div class="sheet-body">
+        <p class="sheet-copy">
+          Desktop app for macOS, Windows, and Linux. Free and open source under the MIT license.
+        </p>
+        <div class="download-list">
+          <a
+            class="download-row"
+            data-os-link="mac"
+            href="https://github.com/stegra05/Lectern/releases"
+          >
+            <strong>macOS</strong>
+            <span>Apple Silicon &amp; Intel (.dmg)</span>
+          </a>
+          <a
+            class="download-row"
+            data-os-link="win"
+            href="https://github.com/stegra05/Lectern/releases"
+          >
+            <strong>Windows</strong>
+            <span>Installer (.exe)</span>
+          </a>
+          <a
+            class="download-row"
+            data-os-link="linux"
+            href="https://github.com/stegra05/Lectern/releases"
+          >
+            <strong>Linux</strong>
+            <span>AppImage (.AppImage)</span>
+          </a>
+        </div>
+        <p class="sheet-note">
+          Requires Anki desktop with the AnkiConnect add-on (code 2055492159) and an OpenAI API key,
+          stored in your OS keychain. Prereleases are unsigned;
+          <a href="https://github.com/stegra05/Lectern" rel="noopener">build from source on GitHub</a>.
+        </p>
+      </div>
+    </dialog>
+  </body>
+</html>
