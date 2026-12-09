@@ -474,11 +474,126 @@
 
       <div class="releases">
         <!-- CHANGELOG:START -->
-        <article class="release" id="v2.12.0">
+        <article class="release" id="v2.18.0">
           <div class="release-head">
-            <h2><a href="https://github.com/stegra05/Lectern/releases/tag/v2.12.0">2.12.0</a></h2>
-            <time datetime="2026-07-25">July 25, 2026</time>
+            <h2><a href="https://github.com/stegra05/Lectern/releases/tag/v2.18.0">2.18.0</a></h2>
+            <time datetime="2026-11-14">November 14, 2026</time>
           </div>
+          <h3 class="release-cat" data-cat="added">Added</h3>
+          <ul>
+            <li><strong>Select slide text to start a card.</strong> The slide next to your cards is now real text. Select a passage and &quot;+ Create card from selection&quot; opens a new card with it as the question; with a card already open, the selection fills the answer. <code>n</code> and &quot;+ New card&quot; pick up the selection too.</li>
+            <li><strong>See what each card quotes.</strong> The wording a card takes from its slide is marked on the slide. Hover a mark to see that card's wording stand out, click it to jump to the card. What is left unmarked is what the deck does not cover yet.</li>
+            <li><strong>Slide text, readable.</strong> A &quot;Slide text&quot; section under the slide shows the page's text with the same marks, for slides too small to read.</li>
+            <li><strong>A slide panel as wide as you want.</strong> Drag its left edge; Lectern remembers the width. The filmstrip lights the slide that is open, even when it has no cards. All four contributed by @leonhardmuehlmeyer (#103, #104).</li>
+          </ul>
+          <h3 class="release-cat" data-cat="changed">Changed</h3>
+          <ul>
+            <li><strong>Lectern runs on Gemini 4 Hydrogen.</strong> Google's new model, released on 12 November, replaces both Gemini 3.8 Flash and Gemini 3.1 Pro. In blind reviews of decks from two test lectures it scored 24 out of 30 where 3.8 Flash scored 19: Flash kept adding details the lecture does not state, five to eight cards per deck, and Hydrogen at most two. It was no slower. If you ran on either Gemini model, your setting moves to Hydrogen on its own. Hydrogen costs $1.50 in and $7.50 out per million tokens: less than 3.1 Pro did, and twice what 3.8 Flash costs until the end of the year, when Flash's introductory price ends and the two cost the same. The cost calibration is per model, so the first three runs on Hydrogen fall back to the correction learned across all your runs.</li>
+            <li><strong>One fact, one slot in the concept map.</strong> Right after the lecture is mapped, a fact the map lists twice, within one concept or under two, is merged, and a map split finer than the lecture supports is sent back once to be tightened. The deck size and the repeat check follow the cleaned map, so a fact no longer earns two cards by sitting in two places, and an over-split map no longer pads the deck. The activity log says when the map was tidied.</li>
+            <li><strong>Answers that say more than the lecture get rewritten.</strong> A card whose answer is not on its cited page goes back to the model once, to be rewritten against the page or pointed at the page that holds it. The quality pass must then rewrite or remove every card still flagged, unless the answer really is on the slide, inside a figure for example. The check now also reads the pages just before and after the cited one, so a point that runs over onto the next slide is no longer flagged.</li>
+          </ul>
+          <h3 class="release-cat" data-cat="fixed">Fixed</h3>
+          <ul>
+            <li>An OpenAI request that gets no answer now gives up after five minutes and is tried once more, instead of waiting ten minutes and being tried five more times. A run could sit for most of an hour on one stuck request. The countdown says &quot;No answer in time&quot; rather than &quot;Connection lost&quot;, and the error names the hang instead of your internet connection.</li>
+          </ul>
+        </article>
+
+        <article class="release" id="v2.17.0">
+          <div class="release-head">
+            <h2><a href="https://github.com/stegra05/Lectern/releases/tag/v2.17.0">2.17.0</a></h2>
+            <time datetime="2026-11-13">November 13, 2026</time>
+          </div>
+          <h3 class="release-cat" data-cat="added">Added</h3>
+          <ul>
+            <li><strong>Decks sized by the lecture, not by its page count.</strong> While mapping the lecture, the model now lists the distinct testable facts of every concept, one card each, and the deck is their sum, held within sane bounds of what the document's length suggests. The ledger names the facts no card tests yet, so a run that stops early sees what it would leave out. Budgets are a ceiling, not a quota: the run covers every concept with a first card before any gets a second, and may stop early when the material runs out. A short, dense script now gets the twenty-odd cards it carries instead of five.</li>
+            <li><strong>Overview, Standard, Thorough.</strong> The deck-size slider is replaced by three depths. Standard gives every facet its card, an overview halves that and drops minor concepts, and Thorough adds why/how/compare/apply cards once every facet has one, never a second card on the same fact. The choice is remembered, and the start screen shows the size to expect as a range that learns from past fresh runs.</li>
+            <li><strong>Every card names the fact it tests.</strong> Cards carry the ids of the concept-map facets they test, and a new card that only re-tests facts the deck already has is turned away, so the same fact no longer arrives twice, once as a cloze and once as a question. The ledger and the stop check name the facts no card tests yet.</li>
+            <li><strong>A check on answers that say more than the lecture.</strong> A card whose answer is mostly words its cited pages never use is flagged &quot;check the source&quot;, and the quality pass is told to bring it back to the lecture. Extend runs fill exactly what the deck lacks, concept by concept.</li>
+            <li><strong>Write cards by hand, next to the slides.</strong> &quot;+ New card&quot; or <code>n</code> opens a composer above the deck: question and answer, or fill in the blank with a live preview. A hand-made card carries a &quot;manual card&quot; badge, takes its place after the last card from the same slide, and counts toward coverage for the concepts it links. &quot;View slides&quot; on the start screen opens a lecture without a generation run, so cards can be written before a key is saved or after a limit is hit. Contributed by @leonhardmuehlmeyer (#82).</li>
+            <li><strong>OpenAI and Claude, next to Gemini.</strong> Pick a GPT or Claude model in Settings and add a key for its provider; each provider's key has its own keychain entry, and the Gemini key you already saved stays where it is. Errors name the provider they came from and link to its console, rate limits, billing and status pages. A request a model declines on safety grounds now says so, instead of reading as a failed run. A Claude workspace that hit its spend limit is reported as a billing problem.</li>
+            <li><strong>Uploads don't linger.</strong> OpenAI and Anthropic keep an uploaded PDF until someone deletes it, so Lectern now removes the lecture from the provider when the session ends (a new run, back to the start screen, or a cancel), and on the next launch removes anything a crash or a quit left behind.</li>
+          </ul>
+          <h3 class="release-cat" data-cat="changed">Changed</h3>
+          <ul>
+            <li><strong>Two downloads: Mac and Windows.</strong> One Mac build now runs on Apple Silicon and Intel alike, Windows ships as a single installer, and both keep the same file name from release to release, so the website links straight to them. Lectern no longer publishes Linux packages or the Windows <code>.msi</code>. An installed Linux copy stays on its current version; to go further on Linux, build from source.</li>
+            <li><strong>One engine, three providers.</strong> The pipeline talks to a provider-neutral client; Gemini keeps its server-side conversation, OpenAI chains responses the same way, and Claude carries an append-only transcript whose system prompt and tool set never change mid-run, so its prompt cache holds and the document is billed at the cache-read rate after the first turn. Reported costs count cached input at its discounted price.</li>
+            <li><strong>Costs priced turn by turn.</strong> A long prompt can move a request into a provider's higher rate (Claude Haiku above 100K tokens, GPT-6 Luna above 272K), cache writes carry Claude's premium, and the estimate before a run uses the same rates.</li>
+            <li><strong>Concept maps at the lecture's own grain.</strong> The concept map now aims for a size that follows the amount of material (about one concept per slide that earns a card, or per 300 characters of a script), with short labels instead of sentences. Models that split finely and models that group broadly now describe the same lecture alike, so coverage means the same thing whichever model ran, and a short dense script no longer collapses into one concept per section heading.</li>
+            <li><strong>Honest quality-pass notes.</strong> The model's closing note on the deck now states coverage as the ledger measures it instead of claiming everything is covered.</li>
+            <li><strong>Strict schemas where the provider can hold them.</strong> On OpenAI, card submissions and the concept map are checked against their schema by the provider itself; on Claude, the concept map is. (Claude's strict mode cannot compile all eight card tools of a session at once, and the gate still catches a malformed card there.)</li>
+          </ul>
+        </article>
+
+        <article class="release" id="v2.16.0">
+          <div class="release-head">
+            <h2><a href="https://github.com/stegra05/Lectern/releases/tag/v2.16.0">2.16.0</a></h2>
+            <time datetime="2026-09-24">September 24, 2026</time>
+          </div>
+          <h3 class="release-cat" data-cat="added">Added</h3>
+          <ul>
+            <li><strong>Errors name the fix.</strong> Every failure is now described in one place and says what happened and what to do about it. The banner leads with the fix (&quot;Open Settings&quot;, &quot;Check Anki again&quot;), offers &quot;Try again&quot; only when trying again can work (a spent daily quota gets no retry button), and links to where the fix lives: your key, your rate limits, Gemini's status page, the AnkiConnect add-on. An error Lectern does not recognise comes with a bug report already filled in with the version and what it showed.</li>
+            <li><strong>Links out of the app.</strong> Get a key, get AnkiConnect, what's new and report a problem are one click away where they are needed, and Settings shows the version at its foot. After a send, &quot;Open in Anki&quot; opens Anki's card browser on the deck.</li>
+            <li><strong>A setup checklist on the empty home screen.</strong> The Gemini key and Anki each get a row that says what they are needed for (generating needs only the key, sending needs Anki), with a link and a button to fix each. It disappears once both are in place.</li>
+            <li><strong>Waits are visible.</strong> When Gemini rate-limits a run, a countdown sits under the current step (&quot;Rate limit · retry in 0:47&quot;) instead of a pulsing dot with the reason buried in the log.</li>
+          </ul>
+          <h3 class="release-cat" data-cat="changed">Changed</h3>
+          <ul>
+            <li><strong>A calmer review screen.</strong> Once a run is done its steps fold into one line (&quot;Finished in 3:10&quot;) and the activity log gets the room. The sidebar no longer repeats the page coverage the filmstrip shows or the card count the send bar shows, and the concept map card carries the gaps in one line. The card count above the list appears only while a filter hides cards, the shortcut hints retire once you have used a shortcut (<code>?</code> brings them back), and the send bar's second line keeps to the numbers that change what a send does. A card's source quote now appears next to its slide, opened from the page number, instead of behind a toggle on every card.</li>
+            <li><strong>A shorter activity log.</strong> Rejected cards, cards Anki already had and cards that failed to send each fold into one line that opens to show every card and why. Routine progress lines, retry waits and the cost-versus-estimate line from 2.14.0 are gone; the estimate still learns from every run. Gemini's review notes are quoted under the quality-pass line.</li>
+            <li><strong>Plain language throughout.</strong> Quality flags are written out (&quot;the quote is not on the cited page&quot;), the log talks about cards and lectures rather than tools and rounds, counts have real plurals, and the title bar shows Anki or Gemini only when something is wrong. The optional focus field waits behind a link, and the one-time &quot;Apply design to earlier synced cards&quot; moved under Advanced.</li>
+            <li><strong>Updates are noticed while the app stays open.</strong> The update notice checks again every six hours and when you return to the window, and links to what's new.</li>
+            <li><strong>A spent daily quota or spending cap fails straight away.</strong> Lectern used to retry it five times first, which only made you wait for the same answer.</li>
+            <li><strong>Exports read a little differently.</strong> Concept lines in the copied outline and the study guide read &quot;<strong>Gradient Descent</strong>: foundational&quot;, and a saved study guide is named &quot;ML Lecture 2 - Study guide.md&quot;.</li>
+          </ul>
+          <h3 class="release-cat" data-cat="fixed">Fixed</h3>
+          <ul>
+            <li>&quot;Try again&quot; after a failed run asks before discarding cards that were never sent to Anki. It used to start over silently, right under a banner promising those cards were kept.</li>
+            <li>The error banner no longer says twice that your cards are kept.</li>
+            <li>&quot;Sent 1 cards&quot; and the other plural slips.</li>
+            <li>Error messages stay until you dismiss them instead of vanishing after five seconds.</li>
+            <li>A malformed API key, which Gemini reports as a bad request rather than a rejected one, is now recognised as a key problem and sends you to Settings.</li>
+          </ul>
+        </article>
+
+        <article class="release" id="v2.15.0">
+          <div class="release-head">
+            <h2><a href="https://github.com/stegra05/Lectern/releases/tag/v2.15.0">2.15.0</a></h2>
+            <time datetime="2026-09-03">September 3, 2026</time>
+          </div>
+          <h3 class="release-cat" data-cat="changed">Changed</h3>
+          <ul>
+            <li><strong>Lectern runs on Gemini 3.8 Flash.</strong> Google's newest Flash, released on 2 September, is built on 3.7 and tuned for long-running agentic work, which is exactly what the generation and review loops are. It costs the same as 3.7 at the introductory rate ($0.75 in / $3.75 out per million tokens until the end of 2026), so a typical run costs what it did before. A saved 3.7 setting moves forward automatically, exactly as 3.6 did before it; Gemini 3.1 Pro remains your choice to make and is left alone. The cost calibration is per model, so the first three runs on 3.8 fall back to the correction learned across all your runs.</li>
+          </ul>
+        </article>
+
+        <article class="release" id="v2.14.0">
+          <div class="release-head">
+            <h2><a href="https://github.com/stegra05/Lectern/releases/tag/v2.14.0">2.14.0</a></h2>
+            <time datetime="2026-08-14">August 14, 2026</time>
+          </div>
+          <h3 class="release-cat" data-cat="added">Added</h3>
+          <ul>
+            <li><strong>The cost estimate learns from your runs.</strong> Every completed run now writes down what was estimated and what Gemini actually billed, in both tokens and dollars, and the activity log states the two side by side. Future estimates fold in the median correction from that history, per model once a model has three runs of its own, so the number on the home screen drifts toward what your lectures really cost instead of staying a fixed guess. Follow-up requests and aborted runs stay out of the ledger: they were never estimated, so they would only distort it.</li>
+          </ul>
+          <h3 class="release-cat" data-cat="changed">Changed</h3>
+          <ul>
+            <li><strong>Lectern runs on Gemini 3.7 Flash.</strong> At its introductory rate the new Flash is half of 3.6's price per token ($0.75 in / $3.75 out per million, against $1.50 / $7.50), so a typical run costs about half until the rate doubles back at the end of 2026. A saved 3.6 setting moves forward automatically, exactly as 3.5 did before it; Gemini 3.1 Pro remains your choice to make and is left alone.</li>
+          </ul>
+        </article>
+
+        <article class="release" id="v2.13.0">
+          <div class="release-head">
+            <h2><a href="https://github.com/stegra05/Lectern/releases/tag/v2.13.0">2.13.0</a></h2>
+            <time datetime="2026-08-05">August 5, 2026</time>
+          </div>
+          <h3 class="release-cat" data-cat="added">Added</h3>
+          <ul>
+            <li><strong>A session can leave as a study guide.</strong> The concept sheet's Copy menu becomes an Export menu: alongside the outline and Mermaid exports, you can now take the whole session with you as Markdown, with objectives, concepts with per-concept card counts, and a gap section naming the high-importance concepts and pages no card covers. Copy it, or save it as a file.</li>
+          </ul>
+          <h3 class="release-cat" data-cat="fixed">Fixed</h3>
+          <ul>
+            <li><strong>PDFs open again on Intel Macs.</strong> pdf.js 6 calls two JavaScript builtins newer than the WebKit those machines can run (Intel Macs top out at macOS Sequoia, whose Safari 18 lacks <code>Map.getOrInsertComputed</code>), so every PDF failed with &quot;getOrInsertComputed is not a function&quot;. Lectern now installs the missing methods itself before pdf.js loads. Anything with Safari 16.4 or newer works again.</li>
+          </ul>
           <h3 class="release-cat" data-cat="changed">Changed</h3>
           <ul>
             <li><strong>Lectern runs on Gemini 3.6 Flash.</strong> The new Flash is cheaper per output token ($7.50 per million against 3.5's $9.00) and writes fewer of them — Google measures about 17% fewer — so a typical run costs roughly 5–7% less end to end. Most of a run's bill is the lecture PDF being re-read on each round, which is why the headline saving lands softer than the price drop. It also plans better: it reaches the same deck in fewer tool calls and fewer rounds, and edits during review with more precision, so the loop spends less time going in circles.</li>
