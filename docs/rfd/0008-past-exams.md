@@ -71,9 +71,11 @@ sound. The 81 exam cards answered from the slides were not read. This is open as
   built changes no card already made.
 - Model-written answers of `v3tip-1` (34 off-slide exam cards) were audited against
   `reference.json` on 2026-12-14 ([#188](https://github.com/stegra05/Lectern/issues/188)): 22
-  accurate, 8 imprecise, 4 wrong (such as inverting Suarez & Lanzolla "Market leads", naming
-  barriers to entry instead of threat of substitution, and conflating Alice Fraser's regret with
-  loss orientation). Steffen's 10-card spot-check and wrong-answer threshold remain open in #188.
+  accurate, 8 imprecise, 4 wrong (`11.8%` wrong, such as inverting Suarez & Lanzolla "Market leads",
+  naming barriers to entry instead of threat of substitution, and conflating Alice Fraser's regret
+  with loss orientation). Steffen completed the 10-card spot-check on 2026-12-14 and confirmed
+  `10` of `10` verdicts (`4 wrong`, `4 imprecise`, `2 accurate`); choosing whether to keep, flag,
+  drop, or route off-slide answers to a stronger model remains open in #188.
 - Run on two courses. On Grundlagen Datenbanken, before `#342`, `11` of `28` (`39%`) off-slide
   exam cards stood alone (`gdb-1`). With `standalone` filtering, card-writer prompt rules,
   unanswerable/MCQ-option checks, and `ask.needsExamContext` (`gdb-342-v2`, `$1.40` for `1,577`
