@@ -101,9 +101,11 @@ by Claude Haiku:
   earlier builds, 71 are held by all three, 55 by one or two, 95 by none. With this spread a
   change shows from about 9 points with three builds a side and from 6 with five. The earlier
   builds took 876 to 937 calls and 265,000 to 276,000 tokens written. The run folders are
-  `bench/runs/entrepreneurship-v3tip-2026-11-17-run1` to `run3` under `eval-results`. The test
-  rubric was not read for any of these builds, and the test score of the dev baseline has not
-  been read ([#270](https://github.com/stegra05/lectern/issues/270)).
+  `bench/runs/entrepreneurship-v3tip-2026-11-17-run1` to `run3` under `eval-results`. Judged on
+  the test rubric (2026-12-14, `entrepreneurship-v3tip-2026-11-17-test-run1` to `run3`): 46.7%
+  (89 of 218 points), 44.4% (82 of 218) and 44.2% (85 of 218), mean 45.1%, sd 1.39 (`believable`
+  bar 3.9, 2.8 and 2.3 points for one, two and three builds; `bench.ts gate` floors `sd` at
+  2.6 points).
 - **The gate on the merges of 2026-11-16.** v3 before them against v3 after them: 50.5 to
   51.0, a difference of +0.5 where 9.5 is believable. Every guard holds: cards 666 to 667,
   words an answer 10.2 to 10.1, calls 911 to 902, tokens written 270,753 to 270,301. The
@@ -217,4 +219,3 @@ with official solutions. Datenbanken has a deck from AnkiTUM as a reference, jud
 - Coverage at the fact level: [#108](https://github.com/stegra05/lectern/issues/108).
 - Facts only in pictures: [#106](https://github.com/stegra05/lectern/issues/106).
 - The exam rubric checked by Steffen: [#264](https://github.com/stegra05/lectern/issues/264).
-- The dev baseline read on the test papers: [#270](https://github.com/stegra05/lectern/issues/270).

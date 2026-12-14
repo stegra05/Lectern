@@ -65,7 +65,11 @@ sound. The 81 exam cards answered from the slides were not read. This is open as
 
 - Papers count for the lectures built with them. Adding papers to a course whose lectures are
   built changes no card already made.
-- Model-written answers looked right in a sample of ten, none checked against the readings.
+- Model-written answers of `v3tip-1` (34 off-slide exam cards) were audited against
+  `reference.json` on 2026-12-14 ([#188](https://github.com/stegra05/Lectern/issues/188)): 22
+  accurate, 8 imprecise, 4 wrong (such as inverting Suarez & Lanzolla "Market leads", naming
+  barriers to entry instead of threat of substitution, and conflating Alice Fraser's regret with
+  loss orientation). Steffen's 10-card spot-check and wrong-answer threshold remain open in #188.
 - Run on two courses. On Grundlagen Datenbanken about 17 of 28 cards answered off the slides do
   not stand alone ([#342](https://github.com/stegra05/Lectern/issues/342)); the held-out
   questions of that course were not measured ([#111](https://github.com/stegra05/lectern/issues/111)).
