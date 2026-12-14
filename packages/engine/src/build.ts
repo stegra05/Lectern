@@ -41,10 +41,12 @@ import {
   ask,
   cardInput,
   chosen,
+  EXAM_CONTEXT_THRESHOLD,
   FACT_KINDS,
   factInput,
   ORGANISATION_THRESHOLD,
   probability,
+  questionInput,
   score,
 } from './decide.ts'
 import { cannotRead, EngineError, orUnreadable, type Unreadable } from './errors.ts'
@@ -68,6 +70,8 @@ const REPAIRS = 2
 const SPLIT_INTO = 3
 const CHAIN = 1
 const ORGANISATION = 'is about the organisation of the course, not its subject'
+const NEEDS_EXAM_CONTEXT =
+  'this exam card depends on an unseen scenario, query, or options list from the paper'
 
 type Phase = 'read' | 'map' | 'write' | 'check'
 type Step =
@@ -478,7 +482,7 @@ export async function build(
           papers: [],
         }
         const loadedPapers = await papers
-        const tally = { questions: 0, papers: 0, families: 0, fromSlides: 0 }
+        const tally = { questions: 0, papers: 0, families: 0, fromSlides: 0, skipped: 0 }
         const file: ExamsFile = { papers: [...savedExams.papers, ...loadedPapers] }
         const questions = loadedPapers.flatMap((p) => p.questions)
         if (questions.length === 0) return { file, tally }
@@ -494,7 +498,10 @@ export async function build(
         })
         const added = new Map<OpenLecture, Fact[]>()
         for (const { family, lecture, answer } of answered) {
-          if (answer.answer.trim() === '') continue
+          if (!answer.standalone || answer.answer.trim() === '') {
+            tally.skipped++
+            continue
+          }
           added.set(lecture, [...(added.get(lecture) ?? []), examFact(lecture, family, answer)])
         }
         await each([...added], async ([lecture, facts]) => {
@@ -660,7 +667,21 @@ export async function build(
                   questions: [ask.organisation()],
                 })
                 const p = probability(verdict)
-                if (p !== null && p >= ORGANISATION_THRESHOLD) item.problems = [ORGANISATION]
+                if (p !== null && p >= ORGANISATION_THRESHOLD) {
+                  item.problems = [ORGANISATION]
+                  return
+                }
+                if (item.fact.exam && item.role !== 'cloze-list') {
+                  const [examVerdict] = await r.decide({
+                    context: questionInput(item.role, question),
+                    images: [],
+                    questions: [ask.needsExamContext()],
+                  })
+                  const ep = probability(examVerdict)
+                  if (ep !== null && ep >= EXAM_CONTEXT_THRESHOLD) {
+                    item.problems = [NEEDS_EXAM_CONTEXT]
+                  }
+                }
               }),
             )
             for (const item of passing) (item.problems.length > 0 ? dropped : accepted).push(item)
@@ -769,11 +790,15 @@ export async function build(
       if (i === lectures.length - 1) {
         if (exams.file.papers.length > 0)
           await writeJson(store, paths.examsFile(course), exams.file)
-        if (exams.tally.families > 0) {
+        if (exams.tally.families > 0 || exams.tally.skipped > 0) {
+          const skipped =
+            exams.tally.skipped > 0
+              ? ` ${exams.tally.skipped} depended on an exam scenario and were left out.`
+              : ''
           decisions.push({
             lecture: null,
             kind: 'exams',
-            text: `${exams.tally.questions} questions from ${exams.tally.papers} past papers came down to ${exams.tally.families} questions that get a card first. The slides answer ${exams.tally.fromSlides} of them; ${exams.tally.families - exams.tally.fromSlides} the model answered from what it knows, and those cards say so.`,
+            text: `${exams.tally.questions} questions from ${exams.tally.papers} past papers came down to ${exams.tally.families} questions that get a card first. The slides answer ${exams.tally.fromSlides} of them; ${exams.tally.families - exams.tally.fromSlides} the model answered from what it knows, and those cards say so.${skipped}`,
           })
           await writeJson(store, paths.decisions(course), decisions)
         }

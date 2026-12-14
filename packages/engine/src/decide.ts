@@ -16,10 +16,14 @@ export const FACT_KINDS = [
 export type FactKind = (typeof FACT_KINDS)[number]
 
 export const ORGANISATION_THRESHOLD = 0.2
+export const EXAM_CONTEXT_THRESHOLD = 0.15
 export const WORTH_UNKNOWN = 2
 
 export const cardInput = (question: string, answer: string) =>
   `A flashcard written from the slides of a university course.\nQuestion: ${question}\nAnswer: ${answer}`
+
+export const questionInput = (role: string, question: string) =>
+  `A flashcard question from a university course (shown to the student before revealing the answer).\nCard type: ${role}\nQuestion: ${question}`
 
 export const factInput = (concept: string, fact: string) =>
   `One fact taken from the slides of a university lecture.\nConcept: ${concept}\nFact: ${fact}`
@@ -58,6 +62,11 @@ export const ask = {
     statement:
       'This flashcard is about the organisation of the course: the lecturer, dates, grading, ' +
       'exam rules, assignments, reading lists, guest visits or instructions for a class exercise.',
+  }),
+  needsExamContext: (): Question => ({
+    type: 'predicate',
+    statement:
+      'Reading only the question above without an exam paper, the question cannot be answered unambiguously because it either omits a specific query, view, table, schema, diagram, formula, exam example, or comparison baseline needed to solve it, OR asks which item is NOT part of something without showing the choices (for example: which database was NOT built at X). Standard conceptual questions, definitions, comparisons, and named lists of items are NOT affected.',
   }),
 }
 

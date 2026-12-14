@@ -129,6 +129,12 @@ const NO_VALUE =
 
 const DOUBLED_PREFIX = /^([^:\n]*\p{L}[^:\n]{0,39}):\s*\1:\s+/iu
 
+const UNANSWERABLE =
+  /\b(?:cannot be determined|cannot determine|not enough information|cannot be answered|missing (?:from the|the) (?:diagram|figure|table|schema|query|schedule|options)|without the (?:diagram|figure|table|schema|query|schedule|options)|nicht (?:eindeutig )?bestimmbar|lässt sich nicht bestimmen|lassen sich .{0,30}nicht bestimmen|ohne (?:diagramm|abbildung|tabelle|schema|anfrage|historie|angaben)|(?:zeilen|angaben|daten|diagramm|historie|anfrage).{0,25}\bfehlen\b|\bfehlen\b.{0,25}(?:zeilen|angaben|daten|diagramm|historie|anfrage))\b/iu
+
+const UNSEEN_OPTIONS =
+  /\b(?:options?|antwort(?:en|möglichkeiten)?)\s+[A-E]\s*(?:[-,\u2013]|to|bis|und|and|&)\s*[A-E]\b/i
+
 const stems = (text: string): string[] => {
   const plain = text.replace(/==/g, '')
   return [...contentWords(plain).map((w) => w.slice(0, 5)), ...(plain.match(/\p{N}+/gu) ?? [])]
@@ -140,6 +146,7 @@ export function saysNothing(draft: Draft): string[] {
   const front = draft.front.trim()
   const answers = draft.answers.map((a) => a.trim())
   const labels = draft.labels.map((l) => l.trim())
+  const extra = draft.extra.trim()
   const asked = new Set(stems(front))
   const fresh = (text: string, known: Set<string>) => stems(text).filter((s) => !known.has(s))
   const problems: string[] = []
@@ -149,6 +156,17 @@ export function saysNothing(draft: Draft): string[] {
     problems.push('repeated prefix; write the label once')
   }
   let hasPlaceholder = false
+  if (
+    [front, ...answers, extra].some((text) => {
+      const clean = text.replace(/==/g, '').trim()
+      return UNANSWERABLE.test(clean) || UNSEEN_OPTIONS.test(clean)
+    })
+  ) {
+    hasPlaceholder = true
+    problems.push(
+      'the card says information is missing or refers to unseen exam options; state a standalone fact or drop the card',
+    )
+  }
   if (draft.role !== 'contrast') {
     const values =
       draft.role === 'cloze'

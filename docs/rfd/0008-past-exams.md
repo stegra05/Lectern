@@ -13,9 +13,13 @@
 
 When a course folder has `exams/` (in the app: "Past exams" in the course setup, the `add` command with `to: 'exams'`, or a file the `add` command sorted as a past exam), each new paper is read into its questions. Questions that
 ask for the same answer form a family, placed in a lecture and a concept. One call per family
-writes the answer as a fact and says whether the slides hold it; if not, the model answers
-from what it knows and the card's source says so. Exam facts go first in the plan, the most
-asked first, and the card shows how often it was asked.
+determines whether the question stands alone without the original paper (`standalone`), writes the
+answer as a fact, and says whether the slides hold it; if not, the model answers from what it knows
+and the card's source says so. Scenario tasks that depend on an unseen diagram, schema, query or
+multiple-choice list (`standalone: false`) are skipped and recorded in `decisions.json`, and
+accepted exam cards also pass a question-only Decisions predicate (`ask.needsExamContext` at
+`EXAM_CONTEXT_THRESHOLD`) plus missing-info / unseen-option checks in `saysNothing`. Exam facts
+go first in the plan, the most asked first, and the card shows how often it was asked.
 
 ## Why
 
@@ -70,7 +74,12 @@ sound. The 81 exam cards answered from the slides were not read. This is open as
   accurate, 8 imprecise, 4 wrong (such as inverting Suarez & Lanzolla "Market leads", naming
   barriers to entry instead of threat of substitution, and conflating Alice Fraser's regret with
   loss orientation). Steffen's 10-card spot-check and wrong-answer threshold remain open in #188.
-- Run on two courses. On Grundlagen Datenbanken about 17 of 28 cards answered off the slides do
-  not stand alone ([#342](https://github.com/stegra05/Lectern/issues/342)); the held-out
-  questions of that course were not measured ([#111](https://github.com/stegra05/lectern/issues/111)).
+- Run on two courses. On Grundlagen Datenbanken, before `#342`, `11` of `28` (`39%`) off-slide
+  exam cards stood alone (`gdb-1`). With `standalone` filtering, card-writer prompt rules,
+  unanswerable/MCQ-option checks, and `ask.needsExamContext` (`gdb-342-v2`, `$1.40` for `1,577`
+  cards), `54` exam questions were skipped as `standalone: false` and `19` card drafts were
+  dropped as needing paper context; in an independent model audit of all `8` remaining off-slide
+  exam cards, `8` of `8` (`100%`) stood alone without the paper (with minor phrasing/underspecification
+  caveats noted on two cards). Held-out questions of Grundlagen Datenbanken were not measured
+  ([#111](https://github.com/stegra05/lectern/issues/111)).
 - Exam format and exam part (`Part`) are not inferred.

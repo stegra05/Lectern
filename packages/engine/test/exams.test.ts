@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Decision, Lecture } from '../src/api.ts'
 import type { ModelRequest } from '../src/ports.ts'
-import { EXAM, script, SLIDES } from './fixtures.ts'
+import { decisions, EXAM, script, SLIDES } from './fixtures.ts'
 import { onlyLecture2Costs, pipeline } from './harness.ts'
 import { addSlides, makePdf } from './helpers.ts'
 
@@ -89,7 +89,7 @@ describe('incremental past paper build', () => {
       }
     }
     if (req.prompt.startsWith('A question past exams'))
-      return { answer: ANSWER, items: 0, slide: 2, fromSlides: true }
+      return { standalone: true, answer: ANSWER, items: 0, slide: 2, fromSlides: true }
     if (req.task === 'fill' && req.prompt.includes(`Fact to test: ${ANSWER}`)) {
       return {
         cards: req.prompt
@@ -207,5 +207,85 @@ describe('stopped builds and factless lectures', () => {
         .map((c) => c.name),
     ).toEqual(['risk', 'Kickstarter'])
     expect(await cards('01')).toHaveLength(2)
+  })
+
+  it('drops exam scenario tasks when standalone is false and records the skip', async () => {
+    const scenarioQ = 'Was verhindert, die vier Fehler einer SQL-Anfrage anzugeben?'
+    const recallQ = 'What is risk according to Knight (1921)?'
+    await courseOf('01 Risk.pdf')
+    await mkdir(join(h.root, 'course', 'exams'), { recursive: true })
+    await writeFile(
+      join(h.root, 'course', 'exams', 'Winter 2025-26.pdf'),
+      await makePdf([['Exam', `1) ${recallQ}`, `2) ${scenarioQ}`]]),
+    )
+    await run(
+      { type: 'build', course: 'course', goal: 'pass' },
+      {
+        script: (req) => {
+          if (req.context.startsWith('Exam paper:')) {
+            return {
+              questions: [
+                { number: '1', text: recallQ },
+                { number: '2', text: scenarioQ },
+              ],
+            }
+          }
+          if (req.prompt.includes('Sort the questions into families')) {
+            return {
+              families: [
+                { question: recallQ, members: ['Q1'], lecture: 1, concept: 'risk' },
+                { question: scenarioQ, members: ['Q2'], lecture: 1, concept: 'risk' },
+              ],
+            }
+          }
+          if (req.prompt.startsWith('A question past exams') && req.prompt.includes(scenarioQ)) {
+            return { standalone: false, answer: '', items: 0, slide: 0, fromSlides: false }
+          }
+          return script(req)
+        },
+      },
+    )
+    const all = await cards('01')
+    expect(all.filter((c) => c.fields.Asked === '1x')).toHaveLength(1)
+    const decisions = await json<Decision[]>('decisions.json')
+    expect(decisions).toContainEqual({
+      lecture: null,
+      kind: 'exams',
+      text: '2 questions from 1 past papers came down to 1 questions that get a card first. The slides answer 1 of them; 0 the model answered from what it knows, and those cards say so. 1 depended on an exam scenario and were left out.',
+    })
+  })
+
+  it('drops exam cards that need paper context after the question-only predicate', async () => {
+    await courseOf('01 Risk.pdf')
+    await mkdir(join(h.root, 'course', 'exams'), { recursive: true })
+    await writeFile(join(h.root, 'course', 'exams', 'Winter 2025-26.pdf'), await makePdf([EXAM]))
+    await run(
+      { type: 'build', course: 'course', goal: 'pass' },
+      {
+        decide: (question, req) => {
+          if (
+            question.type === 'predicate' &&
+            question.statement.startsWith('Reading only the question above')
+          ) {
+            return {
+              type: 'predicate',
+              probability: req.context.includes('Kickstarter') ? 0.9 : 0.02,
+            }
+          }
+          return decisions(question, req)
+        },
+      },
+    )
+    const exam = (await cards('01')).filter((c) => c.fields.Asked === '1x')
+    expect(exam.map((c) => c.fields.Front)).toEqual(['Knight (1921): how is risk defined?'])
+    const lecture = await json<Lecture>('lectures/01/lecture.json')
+    expect(lecture.dropped).toContainEqual({
+      concept: 'Kickstarter',
+      role: 'definition',
+      front: 'Kickstarter: when does a project get its money?',
+      problems: [
+        'this exam card depends on an unseen scenario, query, or options list from the paper',
+      ],
+    })
   })
 })

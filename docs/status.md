@@ -101,10 +101,11 @@ card arrived tagged `::own`.
   only for lectures built later. In a model audit of the 34 off-slide exam cards in `v3tip-1`
   against the reference deck (2026-12-14, [#188](https://github.com/stegra05/Lectern/issues/188)),
   22 were accurate, 8 imprecise and 4 wrong; Steffen's 10-card spot-check is pending.
-- The exam step has run on two courses. On Grundlagen Datenbanken (6 papers, 109 exam cards)
-  about 17 of the 28 cards answered off the slides do not stand alone, because the question is a
-  task on the paper's own scenario ([#342](https://github.com/stegra05/Lectern/issues/342)); the
-  81 exam cards answered from the slides were not read.
+- On Grundlagen Datenbanken (`6` past papers), filtering scenario-dependent exam tasks and
+  unanswerable exam cards (`#342`) raised the stand-alone share of off-slide exam cards in an
+  independent model audit from `11` of `28` (`39%`, `gdb-1`) to `8` of `8` (`100%`, `gdb-342-v2`,
+  `$1.40`), after skipping `54` tasks as scenario-dependent and dropping `19` card drafts via
+  `ask.needsExamContext`; the `49` on-slide exam cards of `gdb-342-v2` were not audited.
 - The exam rubric is model-made and no person has checked it
   ([#264](https://github.com/stegra05/lectern/issues/264)). It exists for one course.
 - The dev baseline (three builds of v3 at `aaaf741` on the 14 papers before 2022) holds a mean of
