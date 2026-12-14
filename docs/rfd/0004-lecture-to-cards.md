@@ -81,4 +81,3 @@ Measured against the reference deck on 2026-11-15 (636 notes):
   Image Occlusion notes) so Native templates work consistently across all Anki clients.
 - Near-identical facts, too many lists and contrasts: [#110](https://github.com/stegra05/lectern/issues/110).
 - Defects the gate lets through: [#136](https://github.com/stegra05/lectern/issues/136).
-- Cloze is never planned: [#131](https://github.com/stegra05/lectern/issues/131).

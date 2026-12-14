@@ -790,9 +790,9 @@ Each of these is an issue; none is a promise in this file.
 
 ## 16. Surprising or unverified
 
-- `cloze` is never planned. No fact kind maps to it in the preset, so only a student's own card can
-  have that role; the `cloze` example in the preset is never shown to a model. `name-two` is
-  reached only from a `list` fact with exactly 2 items.
+- `cloze` is never planned (#131). No fact kind maps to it in `CONCEPT` and the preset carries no
+  `cloze` example, so only a student's own card can have that role. `name-two` is reached only
+  from a `list` fact with exactly 2 items.
 - The cap can be exceeded by how far the replies in flight run past their reservation: requests
   carry no output limit (decided in #303).
 - `survey` (also used by `estimate`) renders every slide to PNG locally, so an estimate is free but
