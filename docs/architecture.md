@@ -90,7 +90,7 @@ slides say, in the language of the slides ... no em-dashes") and a `prompt`.
 closed questions, and returns one answer per question and no text. A question is a `predicate`
 (answer: a probability from 0 to 1), a `choice` (answer: one of the listed values) or a `score`
 (answer: a position on an ordered list of levels); a missing answer is a `refusal` and counts as
-no verdict (`createAsk` in `ask.ts`). Requests go out in chunks of 200 questions
+no verdict (`createAsk` in `ask.ts`). Requests go out in chunks of 400 questions
 (`QUESTIONS_PER_REQUEST`) and at most 128 images (`MAX_DECISION_IMAGES`). The decision model
 returns no explanation and no accuracy figure; Lectern sets thresholds itself (section 4).
 
@@ -387,8 +387,8 @@ throws an `EngineError`. When a call ends, failed or not, its reservation is rel
 cost is in the meter. `spend` still throws when the real cost is above the cap. Consequences:
 
 - The run passes the cap only by how far the replies in flight cost more than their reservation,
-  and by the repeated input of a decision request with more than 200 questions (the adapter sends
-  it once per 200; `decisionReservation` counts it once). Requests carry no per-call output
+  and by the repeated input of a decision request with more than 400 questions (the adapter sends
+  it once per 400; `decisionReservation` counts it once). Requests carry no per-call output
   limit (decided in #303 to avoid truncated builds). After the first failure no call starts.
 - The run fails, keeps the lectures it finished, and its run file records what it spent. Building
   again makes and pays only for the rest.
