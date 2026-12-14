@@ -6,14 +6,24 @@ import { nodeTemplates } from '../src/adapters/node-templates.ts'
 
 export const templates = nodeTemplates(join(import.meta.dirname, '../anki'))
 
+const pdfCache = new Map<string, Promise<Uint8Array>>()
+
 export async function makePdf(slides: string[][]): Promise<Uint8Array> {
-  const doc = await PDFDocument.create()
-  const font = await doc.embedFont(StandardFonts.Helvetica)
-  for (const lines of slides) {
-    const page = doc.addPage([720, 405])
-    lines.forEach((line, i) => page.drawText(line, { x: 40, y: 350 - i * 30, size: 18, font }))
+  const key = JSON.stringify(slides)
+  let pending = pdfCache.get(key)
+  if (!pending) {
+    pending = (async () => {
+      const doc = await PDFDocument.create()
+      const font = await doc.embedFont(StandardFonts.Helvetica)
+      for (const lines of slides) {
+        const page = doc.addPage([720, 405])
+        lines.forEach((line, i) => page.drawText(line, { x: 40, y: 350 - i * 30, size: 18, font }))
+      }
+      return doc.save()
+    })()
+    pdfCache.set(key, pending)
   }
-  return doc.save()
+  return (await pending).slice()
 }
 
 export async function encryptedPdf(slides: string[][]): Promise<Uint8Array> {

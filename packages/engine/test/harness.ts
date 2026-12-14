@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect } from 'vitest'
@@ -14,9 +15,39 @@ import { pdfjsReader } from '../src/adapters/pdfjs.ts'
 import { createEngine, type Event, type Ports } from '../src/api.ts'
 import { withFields } from '../src/cards/model.ts'
 import { readCards } from '../src/course.ts'
-import type { ModelPort, ModelRequest } from '../src/ports.ts'
+import type { ModelPort, ModelRequest, PdfPort } from '../src/ports.ts'
 import { decisions, script, SLIDES } from './fixtures.ts'
 import { addSlides, tempRoot, templates } from './helpers.ts'
+
+const readCache = new Map<string, string[][]>()
+const renderCache = new Map<string, string>()
+
+const hashBytes = (data: Uint8Array): string => createHash('sha256').update(data).digest('hex')
+
+/** Memoizes successful PDF reads and renders across tests; failures pass straight through. */
+const cachedPdfReader: PdfPort = {
+  async readSlides(data) {
+    const key = hashBytes(data)
+    const hit = readCache.get(key)
+    if (hit) return hit.map((lines) => [...lines])
+    const slides = await pdfjsReader.readSlides(data)
+    readCache.set(
+      key,
+      slides.map((lines) => [...lines]),
+    )
+    return slides
+  },
+  async renderSlides(data, slides) {
+    const key = hashBytes(data)
+    const missing = [...new Set(slides)].filter((n) => !renderCache.has(`${key}:${n}`))
+    if (missing.length > 0) {
+      for (const img of await pdfjsReader.renderSlides(data, missing)) {
+        renderCache.set(`${key}:${img.slide}`, img.png)
+      }
+    }
+    return slides.map((slide) => ({ slide, png: renderCache.get(`${key}:${slide}`)! }))
+  },
+}
 
 export function onlyLecture2Costs(dollars: number): RunOptions {
   const ofLecture2 = (r: ModelRequest) => r.context.startsWith('Lecture 02')
@@ -54,7 +85,7 @@ export function offlineEnv() {
     const events: Event[] = []
     await createEngine({
       store: nodeStore(root),
-      pdf: pdfjsReader,
+      pdf: cachedPdfReader,
       model: offlineModel(),
       decisions: offlineDecisions(),
       anki,
@@ -134,7 +165,7 @@ export function pipeline() {
       const events: Event[] = []
       await createEngine({
         store: nodeStore(root),
-        pdf: pdfjsReader,
+        pdf: cachedPdfReader,
         model,
         decisions: decider,
         anki: memoryAnki(),
