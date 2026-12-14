@@ -20,7 +20,7 @@
   and the reservation is settled with the real cost when the call ends. A call that would take
   what is spent plus what is reserved above the cap does not start, and the build fails. Requests
   carry no per-call `max_output_tokens` limit (decided in #303: avoiding truncated builds
-  outweighs a hard byte ceiling), so a run can pass the cap only by how far replies already in
+  outweighs a hard token ceiling), so a run can pass the cap only by how far replies already in
   flight run past their estimate, or by a decision request's repeated input. The lectures finished
   by then stay saved, so building again pays only for the rest.
 - **A stopped run records its cost** in `runs/NNN.json` like any other run, marked `failed`. A

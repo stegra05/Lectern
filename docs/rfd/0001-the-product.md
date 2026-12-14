@@ -93,5 +93,4 @@ Nothing is copied. These are the lessons to rewrite against; verify each on `mai
 
 ## Open
 
-- The model line-up per provider: [#130](https://github.com/stegra05/lectern/issues/130).
 - The exact quiz format: [#127](https://github.com/stegra05/lectern/issues/127).

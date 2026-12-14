@@ -81,8 +81,8 @@ exams or takes it out of the course again. A file that cannot be read is named i
 what to do.
 
 A course can be deleted, which leaves its deck in Anki, and its goal changed for the lectures
-added later; renaming a course waits for
-[#334](https://github.com/stegra05/lectern/issues/334). Closing the window during a build or send
+added later; renaming a course is open as
+[#335](https://github.com/stegra05/lectern/issues/335). Closing the window during a build or send
 only hides it on macOS. Quitting then asks first and stops the command at a safe point, so a cut
 build keeps its run record and a cut send keeps its record of notes.
 
