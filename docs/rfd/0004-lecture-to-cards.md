@@ -41,8 +41,9 @@
    again maps, plans and pays only for the rest.
 
 **Seeing the course as a whole** means no repeats across lectures and one vocabulary: a
-concept from an earlier lecture keeps its id and name. In code it gets exactly one more card,
-whatever the goal ([#133](https://github.com/stegra05/lectern/issues/133)).
+concept from an earlier lecture keeps its id and name. In code it gets a fixed one extra card
+(`RECURRING_CARDS`) whatever the goal (confirmed 2026-12-14,
+[#133](https://github.com/stegra05/lectern/issues/133)).
 
 ## Why
 
@@ -75,7 +76,9 @@ Measured against the reference deck on 2026-11-15 (636 notes):
 ## Open
 
 - Coverage at the fact level is the gap: [#108](https://github.com/stegra05/lectern/issues/108).
-- Facts only in pictures: [#106](https://github.com/stegra05/lectern/issues/106).
+- Facts only in pictures ([#106](https://github.com/stegra05/lectern/issues/106)): decided
+  2026-12-14 to use text/redraw cards with the cropped slide figure on the Back (rather than Anki
+  Image Occlusion notes) so Native templates work consistently across all Anki clients.
 - Near-identical facts, too many lists and contrasts: [#110](https://github.com/stegra05/lectern/issues/110).
 - Defects the gate lets through: [#136](https://github.com/stegra05/lectern/issues/136).
 - Cloze is never planned: [#131](https://github.com/stegra05/lectern/issues/131).

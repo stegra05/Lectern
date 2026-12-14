@@ -79,11 +79,12 @@ typeset in the card preview, and long courses fit on the course card. The app ca
 keyboard from a new course to a changed card. App unit tests and Playwright tests across 5 spec files (the course from a new course to its cards in Anki, a double click on Make my cards, a formula card, the keyboard, a map drag) pass on the offline models; screenshot specs run only with `LECTERN_SHOTS`. `pnpm --filter @lectern/app shots` takes pictures of the
 screens into `out/shots`. `pnpm --filter @lectern/app package` builds an installer with the Anki
 note type files inside it; the macOS one, opened from its dmg on this Mac, reached the
-first-run screen and found its templates. A `v3.*` tag builds `Lectern-macOS.dmg` (with Hardened
-Runtime entitlements and CI signing/notarisation when Apple Developer secrets are configured),
-Windows and Linux installers into a draft prerelease ([`CONTRIBUTING.md`](../CONTRIBUTING.md)), and
-`update-tap.yml` / `pages.yml` carry Homebrew cask bumps (skipping prereleases) and the `website/`
-deploy to `v3`.
+first-run screen and found its templates. A `v3.*` tag builds `Lectern-macOS.dmg` (with Hardened Runtime entitlements and CI
+signing/notarisation via Apple Developer ID secrets, verified on `v3.0.0-alpha.2`), plus unsigned
+Windows and Linux installers into a draft prerelease ([`CONTRIBUTING.md`](../CONTRIBUTING.md)).
+`update-tap.yml` and `pages.yml` carry Homebrew cask bumps (skipping prereleases) and the
+`website/` deploy to `v3`, with Windows SmartScreen accepted for `v3.0`
+([#191](https://github.com/stegra05/Lectern/issues/191)).
 
 A whole course folder, dropped or chosen in the course setup, is sorted into lectures and past
 exams; the threshold of the sort was measured on two folders. The setup panel lists the rest as
@@ -109,7 +110,8 @@ card arrived tagged `::own`.
   only for lectures built later. In a model audit of the 34 off-slide exam cards in `v3tip-1`
   against the reference deck (2026-12-14, [#188](https://github.com/stegra05/Lectern/issues/188)),
   22 were accurate, 8 imprecise and 4 wrong; Steffen confirmed 10 of 10 spot-check verdicts on
-  2026-12-14, and the handling decision stays open in #188.
+  2026-12-14 and decided to route off-slide answers to `gpt-6.1-terra` with a `"not on slides"`
+  label (implementation pending in #188).
 - On Grundlagen Datenbanken (`6` past papers), filtering scenario-dependent exam tasks and
   unanswerable exam cards (`#342`) raised the stand-alone share of off-slide exam cards in an
   independent model audit from `11` of `28` (`39%`, `gdb-1`) to `8` of `8` (`100%`, `gdb-342-v2`,
