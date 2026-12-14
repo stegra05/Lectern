@@ -414,7 +414,7 @@ describe('cloze, code, tooLong, saysNothing and leansOnSlides', () => {
         {
           role: 'contrast',
           slide: 25,
-          front: 'How do they differ?',
+          front: 'Buying vs building: how do they differ in control?',
           labels: ['Buying', 'Building'],
           answers: ['Buying', 'Building it'],
         },
@@ -422,6 +422,56 @@ describe('cloze, code, tooLong, saysNothing and leansOnSlides', () => {
           'the value of "Buying" only repeats its label; say what holds for that side',
           'the value of "Building" only repeats its label; say what holds for that side',
         ],
+      ],
+      [
+        {
+          role: 'contrast',
+          slide: 25,
+          front: 'How do the two sides of the Introversion-Extraversion dimension differ?',
+          labels: ['Introversion', 'Extraversion'],
+          answers: ['quiet and reserved', 'sociable and energetic'],
+        },
+        ['name the dimension both sides differ on, not just that they differ'],
+      ],
+      [
+        {
+          role: 'contrast',
+          slide: 25,
+          front: 'Bank loans vs VC: how do they differ?',
+          labels: ['Bank loans', 'VC'],
+          answers: ['founders keep equity', 'investors take equity'],
+        },
+        ['name the dimension both sides differ on, not just that they differ'],
+      ],
+      [
+        {
+          role: 'contrast',
+          slide: 25,
+          front: 'Was sind die Unterschiede zwischen Eigenkapital und Fremdkapital?',
+          labels: ['Eigenkapital', 'Fremdkapital'],
+          answers: ['gibt Anteile ab', 'gibt keine Anteile ab'],
+        },
+        ['name the dimension both sides differ on, not just that they differ'],
+      ],
+      [
+        {
+          role: 'contrast',
+          slide: 25,
+          front: 'Debt vs VC: how do they differ on ownership?',
+          labels: ['Debt', 'VC'],
+          answers: ['founders keep ownership', 'investors take ownership'],
+        },
+        [],
+      ],
+      [
+        {
+          role: 'contrast',
+          slide: 25,
+          front: 'How do debt and venture capital differ in collateral requirements?',
+          labels: ['Debt', 'Venture capital'],
+          answers: ['often requires collateral', 'requires no collateral'],
+        },
+        [],
       ],
       [
         {

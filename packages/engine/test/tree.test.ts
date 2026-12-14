@@ -3,6 +3,7 @@ import { assignNumbers, inCourseOrder } from '../src/course.ts'
 import {
   FACTS_PER_CONCEPT,
   fromGroups,
+  mergeNearDuplicateFacts,
   settleMap,
   type MapContext,
   type MapOutput,
@@ -134,7 +135,17 @@ describe('settleMap', () => {
       {
         ...good,
         topics: [
-          { name: 'T', concepts: [concept('a', [2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 5, 5, 6])] },
+          {
+            name: 'T',
+            concepts: [
+              {
+                name: 'a',
+                facts: [2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 5, 5, 6].map((slide, i) =>
+                  fact(slide, `Distinct entrepreneurial proposition number ${i + 1}.`),
+                ),
+              },
+            ],
+          },
         ],
       },
       ctx,
@@ -246,5 +257,187 @@ describe('lecture ordering & fromGroups', () => {
       ['Creativity', [9]],
       ['IPO', [14]],
     ])
+  })
+})
+
+describe('mergeNearDuplicateFacts', () => {
+  it('merges near-identical facts within a concept and preserves exam/worth metadata', () => {
+    const merged = mergeNearDuplicateFacts([
+      {
+        name: 'Financing',
+        concepts: [
+          {
+            id: 'bank-loans',
+            name: 'Bank loans',
+            slides: [4, 7],
+            facts: [
+              {
+                text: 'Bank loans usually require no ownership stake in the venture, helping founders retain control.',
+                slide: 4,
+                kind: 'definition',
+                worth: 2.1,
+                exam: { question: 'Why choose bank loans?', papers: 1, fromSlides: false },
+              },
+              {
+                text: 'Bank loans usually require no ownership stake in the venture, helping founders retain control and equity.',
+                slide: 7,
+                kind: 'definition',
+                worth: 2.8,
+                items: 0,
+                exam: { question: 'Why choose a bank loan?', papers: 3, fromSlides: true },
+              },
+            ],
+          },
+          {
+            id: 'other',
+            name: 'Other',
+            slides: [7],
+            facts: [
+              {
+                text: 'Bank loans usually require no ownership stake in the venture, helping founders retain control and equity.',
+                slide: 7,
+                kind: 'definition',
+              },
+            ],
+          },
+        ],
+      },
+    ])
+    const bank = merged[0]!.concepts[0]!
+    expect(bank.facts).toHaveLength(1)
+    expect(bank.facts[0]).toEqual({
+      text: 'Bank loans usually require no ownership stake in the venture, helping founders retain control and equity.',
+      slide: 7,
+      kind: 'definition',
+      worth: 2.8,
+      exam: { question: 'Why choose a bank loan?', papers: 3, fromSlides: true },
+    })
+    expect(bank.slides).toEqual([7])
+    expect(merged[0]!.concepts[1]!.facts).toHaveLength(1)
+  })
+
+  it('keeps antithetical pairs, different numbers, and negated facts distinct', () => {
+    const kept = mergeNearDuplicateFacts([
+      {
+        name: 'Strategy',
+        concepts: [
+          {
+            id: 'fma',
+            name: 'First-mover advantage',
+            slides: [10],
+            facts: [
+              {
+                text: 'The Market Leads is the situation where market evolution is fast and technological evolution is slow.',
+                slide: 10,
+                kind: 'definition',
+              },
+              {
+                text: 'The Technology Leads is the situation where market evolution is slow and technological evolution is fast.',
+                slide: 10,
+                kind: 'definition',
+              },
+              {
+                text: 'Product development strategies combine existing markets with new products.',
+                slide: 10,
+                kind: 'definition',
+              },
+              {
+                text: 'Market development strategies combine new markets with existing products.',
+                slide: 10,
+                kind: 'definition',
+              },
+              {
+                text: 'U.S. unicorn founders held 485 bachelor degrees in the study.',
+                slide: 10,
+                kind: 'definition',
+              },
+              {
+                text: 'U.S. unicorn founders held 236 MBA degrees in the study.',
+                slide: 10,
+                kind: 'definition',
+              },
+              {
+                text: 'Patent protection grants exclusive commercial rights over an invention.',
+                slide: 10,
+                kind: 'definition',
+              },
+              {
+                text: 'Patent protection does not grant exclusive commercial rights without disclosure.',
+                slide: 10,
+                kind: 'definition',
+              },
+            ],
+          },
+        ],
+      },
+    ])
+    expect(kept[0]!.concepts[0]!.facts).toHaveLength(8)
+  })
+
+  it('merges near-duplicates before truncating to 12 facts and keeps slide source on off-slide exam merge', () => {
+    const settled = settleMap(
+      {
+        title: 'Financing',
+        topics: [
+          {
+            name: 'Funding',
+            concepts: [
+              {
+                name: 'Loans',
+                facts: [
+                  {
+                    text: 'Bank loans usually require no ownership stake in the venture, letting founders retain full control.',
+                    slide: 2,
+                    items: 0,
+                  },
+                  {
+                    text: 'Bank loans usually require no ownership stake in the venture, letting founders retain full control today.',
+                    slide: 3,
+                    items: 0,
+                  },
+                  ...Array.from({ length: 11 }, (_, i) => ({
+                    text: `Distinct loan property number ${i + 10} applies to collateral screening.`,
+                    slide: 2,
+                    items: 0,
+                  })),
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      { slides: 5, earlier: new Map(), fallbackTitle: 'Fallback' },
+    )
+    const facts = settled.topics[0]!.concepts[0]!.facts
+    expect(facts).toHaveLength(12)
+    expect(facts.at(-1)!.text).toContain('property number 20')
+
+    const examAndSlide = mergeNearDuplicateFacts([
+      {
+        name: 'Funding',
+        concepts: [
+          {
+            id: 'loans',
+            name: 'Loans',
+            slides: [1, 4],
+            facts: [
+              {
+                text: 'Bank loans usually require no ownership stake in the venture, helping founders retain full control today.',
+                slide: 1,
+                kind: 'definition',
+                exam: { question: 'Why choose bank loans?', papers: 2, fromSlides: false },
+              },
+              {
+                text: 'Bank loans usually require no ownership stake in the venture, helping founders retain full control.',
+                slide: 4,
+                kind: 'definition',
+              },
+            ],
+          },
+        ],
+      },
+    ])
+    expect(examAndSlide[0]!.concepts[0]!.facts).toHaveLength(1)
+    expect(examAndSlide[0]!.concepts[0]!.facts[0]!.slide).toBe(4)
   })
 })

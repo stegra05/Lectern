@@ -15,8 +15,11 @@ is `design/cards/gallery.html`, built by `design/cards/build.py`; the app icon i
 ## Engine
 
 `packages/engine` runs the whole pipeline on real slides: reading slide by slide with pictures,
-a map of topics, concepts and facts, a kind and a worth score for every fact, the worth deciding
-which facts get cards under the goal, cards written per fact and checked, an organisation check
+a map of topics, concepts and facts (with near-identical facts merged via
+`mergeNearDuplicateFacts`), a kind and a worth score for every fact, the worth deciding
+which facts get cards under the goal and per-concept role caps (`cloze-list`: 2, `contrast`: 3,
+`diagram`: 1), cards written per fact and checked (including single-dimension contrast checks),
+an organisation check
 that drops course administration, twins dropped (the same words in the same order), past exam questions turned into cards, and
 sending to a real Anki. One preset, `CONCEPT`, serves every course. How the code works:
 `docs/architecture.md`.
@@ -109,9 +112,16 @@ card arrived tagged `::own`.
 - The exam rubric is model-made and no person has checked it
   ([#264](https://github.com/stegra05/lectern/issues/264)). It exists for one course.
 - The dev baseline (three builds of v3 at `aaaf741` on the 14 papers before 2022) holds a mean of
-  51.0% on the dev papers (53.8%, 46.0% and 53.1%) and 45.1% on the test papers (46.7%, 44.4%
-  and 44.2%). The merges of 2026-11-16 and #256 both read unclear on the gate with every guard
-  holding; no change has passed it as better.
+  51.0% on the dev papers (53.8%, 46.0% and 53.1%) under Claude Haiku judges and 45.1% on the
+  test papers (46.7%, 44.4% and 44.2% under `flash_lite`; re-judged under `flash` to 46.3%,
+  43.3% and 45.8%). The merges of 2026-11-16 and #256 both read unclear on the gate with every guard
+  holding. Re-judged apples-to-apples under Gemini `flash` on `rubric-dev.json`, #110
+  (`mergeNearDuplicateFacts`, per-concept `roleCaps`, single-dimension contrast prompts/checks)
+  scored 43.3% (40.4%, 45.0%, 44.4%) vs 42.6% (45.6%, 37.3%, 44.8%) for the baseline (`+0.7`
+  points where `8.4` is believable, `Verdict: unclear`), with all five guards holding (cards
+  `667 -> 666`, words/answer `10.1 -> 9.7`, p90 `18.7 -> 17.3`, calls `902 -> 901`, tokens
+  written `270,301 -> 237,046`, `-12.3%`) and `diagram` cards halved (`49 -> 24..26`); no change
+  has passed the gate as `better`.
 - The sort of added files is measured on two folders. On the Entrepreneurship folder, which its
   rules were shaped on, 43 of 45 files the model read were on the right shelf at every threshold
   from 0.3 to 0.9, all 36 lectures and exams in, 2 other files let in as sure answers. On

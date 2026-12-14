@@ -139,6 +139,53 @@ describe('plan & budget', () => {
       ),
     ).toEqual(['a fact 1: case', 'risk fact 1: definition', 'risk fact 2: definition'])
   })
+
+  it('caps lists and contrasts per concept, downgrades extra diagrams, and keeps exam facts', () => {
+    const crowded = worth(
+      concept('big', ['list', 'list', 'list', 'contrast', 'contrast', 'contrast', 'contrast']),
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+    )
+    crowded.facts[0]!.items = 4
+    crowded.facts[1]!.items = 5
+    crowded.facts[2]!.items = 6
+    const spare = worth(concept('other', ['definition', 'definition']), 1, 1)
+    // budget('good', 7) = 7: big hits caps at 2 cloze-list + 3 contrast = 5, freeing 2 slots for other!
+    const planned = plan([{ topics: topics(crowded, spare), slides: 7 }], 'good', preset)[0]!
+    expect(shape(planned)).toEqual([
+      'big fact 1: cloze-list',
+      'big fact 2: cloze-list',
+      'big fact 4: contrast',
+      'big fact 5: contrast',
+      'big fact 6: contrast',
+      'other fact 1: definition',
+      'other fact 2: reverse',
+    ])
+
+    const diagrams = worth(concept('fw', ['diagram', 'diagram', 'diagram']), 3, 2.5, 2)
+    expect(
+      plan([{ topics: topics(diagrams), slides: 4 }], 'good', preset)[0]!.slots.map((s) => s.role),
+    ).toEqual(['diagram', 'definition', 'definition'])
+
+    const examCrowded = worth(
+      concept('ef', ['contrast', 'contrast', 'contrast', 'contrast']),
+      1,
+      1,
+      1,
+      1,
+    )
+    for (const f of examCrowded.facts) f.exam = { papers: 1, question: 'Q?', fromSlides: true }
+    expect(
+      plan([{ topics: topics(examCrowded), slides: 4 }], 'good', preset)[0]!.slots.filter(
+        (s) => s.role === 'contrast',
+      ),
+    ).toHaveLength(4)
+  })
 })
 
 describe('clashes, cost estimate, and preset', () => {

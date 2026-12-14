@@ -626,4 +626,54 @@ describe('commands', () => {
       message: 'Lectern did not understand this command.',
     })
   })
+
+  it('merges near-identical scripted facts in build() before planning cards', async () => {
+    await courseOf('01 Risk.pdf')
+    const dupA =
+      'Knight (1921) defines risk as an outcome whose probability can be calculated accurately.'
+    const dupB =
+      'Knight (1921) defines risk as an outcome whose probability can be calculated accurately today.'
+    const events = await run(
+      { type: 'build', course: 'course', goal: 'top' },
+      {
+        script: (req) => {
+          if (req.task === 'read' && req.prompt.startsWith('Read slide 2'))
+            return { facts: [{ concept: 'Risk', text: dupA, items: 0 }] }
+          if (req.task === 'read' && req.prompt.startsWith('Read slide 3'))
+            return { facts: [{ concept: 'Risk', text: dupB, items: 0 }] }
+          if (req.task === 'read') return { facts: [] }
+          if (req.task === 'map') {
+            return {
+              title: 'Risk and uncertainty',
+              topics: [{ name: 'Basics', concepts: [{ name: 'Risk', facts: ['F1', 'F2'] }] }],
+              repeats: [],
+            }
+          }
+          if (req.task === 'fill') {
+            return {
+              cards: [
+                {
+                  card: '1',
+                  cardType: 'definition',
+                  question: 'Knight (1921): what is risk?',
+                  answer: 'An outcome whose ==probability can be calculated== accurately.',
+                  extra: '',
+                },
+              ],
+            }
+          }
+          return { unused: true }
+        },
+      },
+    )
+    expect(events.at(-1)).toMatchObject({
+      type: 'built',
+      lectures: [{ number: 1, concepts: 1, cards: 1 }],
+      cards: 1,
+    })
+    expect(calls('fill')).toHaveLength(1)
+    expect(await cards('01')).toHaveLength(1)
+    const lec = await json<Lecture>('lectures/01/lecture.json')
+    expect(lec.topics[0]!.concepts[0]!.facts.map((f) => f.text)).toEqual([dupB])
+  })
 })

@@ -63,7 +63,7 @@ import { budget, plan } from './plan.ts'
 import { MAX_DECISION_IMAGES, type Ports, type SlideImage } from './ports.ts'
 import { CONCEPT as preset } from './presets.ts'
 import { slideText } from './slides.ts'
-import { fromGroups, settleMap } from './tree.ts'
+import { fromGroups, mergeNearDuplicateFacts, settleMap } from './tree.ts'
 import { CARDS_PER_CALL, createWriter, type CardJob, type Slots, type Writer } from './writer.ts'
 
 const REPAIRS = 2
@@ -518,6 +518,7 @@ export async function build(
         return { file, tally }
       })
       await Promise.all(labelled)
+      for (const lecture of lectures) lecture.topics = mergeNearDuplicateFacts(lecture.topics)
       const planned: { lecture: OpenLecture; concept: Concept; fact: Fact; role: Role }[] = []
       plan(lectures, goal, preset).forEach(({ slots, beyondGoal }, i) => {
         lectures[i]!.beyondGoal = beyondGoal
