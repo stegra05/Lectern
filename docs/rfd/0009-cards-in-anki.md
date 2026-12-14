@@ -28,6 +28,10 @@
   adding, the send checks every note again and retries up to three times.
 - **Edits are the student's.** Changing, removing and writing cards works in the app and in
   Anki; Lectern never rewrites a delivered note on its own.
+- **Renaming a course stays in Lectern.** Renaming changes the display name in the app and
+  `course.json` only. The course folder id, tags, and any Anki deck already created keep their
+  names, so later lectures still arrive in the same deck without touching what the student may
+  have renamed or moved in Anki.
 - **One note per card, found by tag.** Every note carries `lectern-id::<card id>`. Before an
   add, and after an add that failed, the send looks for a note with that tag and adopts it, so
   a send that was cut short never adds a card twice.
@@ -60,5 +64,4 @@ to notes already in Anki without one).
 
 ## Open
 
-- From inside the app, against a real Anki: [#112](https://github.com/stegra05/lectern/issues/112).
 - Lectern's own preset: [#117](https://github.com/stegra05/lectern/issues/117).
