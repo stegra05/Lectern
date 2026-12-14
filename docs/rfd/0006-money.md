@@ -72,13 +72,15 @@ Each run records its own cost in `runs/NNN.json` of its course folder, in dollar
 (`costEur`, as the app shows it). A run that fails is recorded too, marked `failed`, so money
 spent on it shows.
 
+Verified on 2026-12-14 ([#187](https://github.com/stegra05/Lectern/issues/187)): `gpt-6-luna`
+accepts `reasoning: { effort: 'none' }` and rejects `'minimal'` (`'none'`, `'low'`, `'medium'`,
+`'high'`, `'xhigh'`, `'max'`), and `POST /v1/decisions` accepts over 200 questions in one
+request (205 tested).
+
 ## Unverified
 
 - Prices are constants from v2, never checked against an OpenAI bill
   ([#187](https://github.com/stegra05/Lectern/issues/187)). Cached decision input is priced at
   the full rate as an upper bound.
-- Verified on 2026-12-14 (`#187`): `gpt-6-luna` accepts `reasoning: { effort: 'none' }` and
-  rejects `'minimal'` (`'none'`, `'low'`, `'medium'`, `'high'`, `'xhigh'`, `'max'`), and
-  `POST /v1/decisions` accepts over 200 questions in one request (205 tested).
 - Whether the Decisions API shares the writing model's tokens a minute. It is not paced; no
   decision request has been limited so far.
