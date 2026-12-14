@@ -55,7 +55,12 @@ only above about 6 points with three builds a side. `bench.ts gate` gives one ve
 better only above that bar and with the deck no bigger, the answers no longer and the build
 no costlier. The papers of 2022 to 2024 are a dev set to tune on, the four newest the test set
 ([RFD 14](rfd/0014-the-quality-bar.md)). `blind.ts` draws the blind sample against the reference
-deck and scores the answers.
+deck and scores the answers. On 2026-12-14 Steffen completed the blind comparison
+([#137](https://github.com/stegra05/lectern/issues/137); 28 of 60 told apart, 47%, 17 Lectern
+preferred, 33 reference, 10 equal), approved the exam rubric
+([#264](https://github.com/stegra05/lectern/issues/264)), and verified OpenAI billing
+([#187](https://github.com/stegra05/lectern/issues/187); 25.20 billed of the 50-dollar eval
+budget).
 
 The default model is `gpt-6-luna`: one build with `gpt-6.1-terra` held 47.5% of the dev marks for
 about seven times the cost ([RFD 6](rfd/0006-money.md)).
@@ -103,14 +108,14 @@ card arrived tagged `::own`.
 - Past papers added after a course's lectures are built change no card already made; they count
   only for lectures built later. In a model audit of the 34 off-slide exam cards in `v3tip-1`
   against the reference deck (2026-12-14, [#188](https://github.com/stegra05/Lectern/issues/188)),
-  22 were accurate, 8 imprecise and 4 wrong; Steffen's 10-card spot-check is pending.
+  22 were accurate, 8 imprecise and 4 wrong; Steffen confirmed 10 of 10 spot-check verdicts on
+  2026-12-14, and the handling decision stays open in #188.
 - On Grundlagen Datenbanken (`6` past papers), filtering scenario-dependent exam tasks and
   unanswerable exam cards (`#342`) raised the stand-alone share of off-slide exam cards in an
   independent model audit from `11` of `28` (`39%`, `gdb-1`) to `8` of `8` (`100%`, `gdb-342-v2`,
   `$1.40`), after skipping `54` tasks as scenario-dependent and dropping `19` card drafts via
   `ask.needsExamContext`; the `49` on-slide exam cards of `gdb-342-v2` were not audited.
-- The exam rubric is model-made and no person has checked it
-  ([#264](https://github.com/stegra05/lectern/issues/264)). It exists for one course.
+- The Entrepreneurship exam rubric is verified; rubrics do not exist for other courses yet.
 - The dev baseline (three builds of v3 at `aaaf741` on the 14 papers before 2022) holds a mean of
   51.0% on the dev papers (53.8%, 46.0% and 53.1%) under Claude Haiku judges and 45.1% on the
   test papers (initially 46.7%, 44.4% and 44.2% under `flash_lite`; restored and re-judged

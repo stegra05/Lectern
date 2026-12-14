@@ -3,7 +3,7 @@
 |           |                                                                                   |
 | --------- | --------------------------------------------------------------------------------- |
 | **State** | decided, measurement ongoing                                                      |
-| **Date**  | 2026-11-13, measured 2026-11-14 to 2026-11-17, exam measure decided 2026-11-16    |
+| **Date**  | 2026-11-13, measured 2026-11-14 to 2026-11-17, exam measure decided 2026-11-16, blind comparison and rubric check 2026-12-14 |
 | **Code**  | `packages/engine/eval/bench.ts` (exam marks), `eval/refdeck.ts` (reference deck), `eval/blind.ts` (blind sample) |
 
 > **In one breath.** A deck is scored on the marks of past papers its build never saw. Steffen's
@@ -141,8 +141,8 @@ by Claude Haiku:
 - **What is model-made.** The papers have no official solutions. One Claude Sonnet reading per
   paper wrote the points, a second independent reading of one paper agreed on all five multiple
   choice answers and on the substance of the open questions, and the marks inside an open
-  question are an allocation, not the examiner's. Steffen has not yet checked the rubric
-  ([#264](https://github.com/stegra05/lectern/issues/264)).
+  question are an allocation, not the examiner's. Steffen checked and approved the Entrepreneurship
+  exam rubric on 2026-12-14 ([#264](https://github.com/stegra05/lectern/issues/264)).
 - **What a judging costs.** About 140,000 Haiku tokens per batch of 30 points, 850,000 for a
   whole deck.
 
@@ -216,6 +216,22 @@ reads his filled sample and the key.
   apart (right guesses among the pairs answered, a ? counting as not told apart), the share where
   Lectern's card is preferred, and the share with no preference.
 
+### Measured blind result (2026-12-14)
+
+- **Build and `refdeck` match:** post-`#110` build `eval-results/v3-courses/110-run3` (669 cards,
+  `gpt-6-luna`), judged by Gemini `flash` across all 636 reference notes: `194` `same` (`31%`),
+  `357` `partial` (`56%`), `85` `none` (`13%`); slide-text recall `194` of `331` (`59%`).
+- **Blind score (`seed 20261214`, `60` pairs drawn from `159` matched concepts, `60 / 60`
+  answered by Steffen, [#137](https://github.com/stegra05/lectern/issues/137)):**
+  - Told apart: **`28 of 60` (`47%`)**, below chance (cards were indistinguishable from the
+    reference deck).
+  - Lectern preferred: **`17 of 60` (`28%`)**.
+  - Reference preferred: **`33 of 60` (`55%`)**.
+  - No preference: **`10 of 60` (`17%`)** (Lectern preferred or equal: `27 of 60`, `45%`).
+- **Takeaway:** indistinguishability holds (`47%`), while the preference gap clusters where Lectern
+  writes term-spotting or reverse questions and the reference deck asks why, mechanism, or
+  contrast angles.
+
 ## Test courses
 
 Entrepreneurship is the reference, and the only course with a rubric so far. Grundlagen
@@ -226,7 +242,5 @@ with official solutions. Datenbanken has a deck from AnkiTUM as a reference, jud
 
 ## Open
 
-- The blind comparison: [#137](https://github.com/stegra05/lectern/issues/137).
 - Coverage at the fact level: [#108](https://github.com/stegra05/lectern/issues/108).
 - Facts only in pictures: [#106](https://github.com/stegra05/lectern/issues/106).
-- The exam rubric checked by Steffen: [#264](https://github.com/stegra05/lectern/issues/264).

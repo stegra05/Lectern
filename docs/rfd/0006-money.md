@@ -3,7 +3,7 @@
 |           |                                                       |
 | --------- | ----------------------------------------------------- |
 | **State** | decided                                               |
-| **Date**  | 2026-11-14, default model measured 2026-11-17         |
+| **Date**  | 2026-11-14, default model measured 2026-11-17, bill checked 2026-12-14 |
 | **Code**  | `packages/engine/src/cost.ts`, `ask.ts`, `adapters/openai.ts` |
 | **Detail**| [architecture, section 5](../architecture.md#5-where-money-is-spent-the-estimate-and-the-cap) |
 
@@ -65,9 +65,15 @@ The first full run before the cache fix cost 48.4 cents, 2.6 times its estimate.
 fix the same decks cost 16.7 cents, and one deck 60 percent less. The full slide-by-slide run
 of 2026-11-15 cost 45 cents against an estimate of 69.
 
-Logged runs in `eval-results/v3-courses/*/runs/*.json` total 10.66 dollars across 2026-11-14
-to 2026-11-17 (0.48 on the 14th, 1.67 on the 15th, 2.29 on the 16th, 6.21 on the 17th), plus
-under a cent for file sorting and the 2026-12-14 API probe.
+Saved runs in `eval-results/v3-courses/*/runs/*.json` total 17.16 dollars across 31 runs from
+2026-11-14 to 2026-12-14 (0.48 on Nov 14, 1.67 on Nov 15, 2.29 on Nov 16, 6.21 on Nov 17, 6.51 on
+Dec 14). Checked against Steffen's OpenAI Spend dashboard for the eval key (`Sep 16 - Dec 14`,
+[#187](https://github.com/stegra05/Lectern/issues/187)), total billed spend is **25.20 dollars**
+against the 50-dollar eval budget (24.80 remaining). Active-day peaks track `openai.ts` pricing
+closely (Nov 17: 6.21 logged vs ~6.75 billed; Dec 14: 6.51 logged vs ~6.95 billed), while the
+cumulative 25.20 vs 17.16 gap reflects earlier Oct/Nov test runs whose folders were overwritten or
+not kept under `v3-courses/*/runs/` plus unlogged file-sorting and probe calls; pricing constants
+in `openai.ts` stay unchanged.
 Each run records its own cost in `runs/NNN.json` of its course folder, in dollars and in euros
 (`costEur`, as the app shows it). A run that fails is recorded too, marked `failed`, so money
 spent on it shows.
@@ -79,8 +85,6 @@ request (205 tested).
 
 ## Unverified
 
-- Prices are constants from v2, never checked against an OpenAI bill
-  ([#187](https://github.com/stegra05/Lectern/issues/187)). Cached decision input is priced at
-  the full rate as an upper bound.
+- Cached decision input is priced at the full rate as an upper bound in `openai.ts`.
 - Whether the Decisions API shares the writing model's tokens a minute. It is not paced; no
   decision request has been limited so far.
