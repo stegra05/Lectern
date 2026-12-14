@@ -17,6 +17,19 @@ hook checks staged package files with Prettier and ESLint.
 `cli build` spends money on the OpenAI account of `OPENAI_API_KEY`. Every test runs on the
 offline models; live tests run only with `LECTERN_LIVE=1`.
 
+### Headless scratch-Anki verification
+
+To verify real AnkiConnect delivery (`Lectern Q&A` and `Lectern Cloze v3` note types, subdeck
+creation, slide media storage, incremental sends, and in-place card edits) against an isolated
+headless Anki profile (`aqt==26.9.4` via `uv`, never touching your real Anki profile or port `8765`):
+
+```sh
+scripts/scratch-anki-smoke.sh
+```
+
+Set `ANKI_CONNECT_DIR` if AnkiConnect (`2055492159`) lives outside the default macOS Anki add-on
+folder, and `ANKI_SMOKE_PORT` (default `8766`) to override the temporary AnkiConnect port.
+
 ## Releases
 
 `pnpm --filter @lectern/app package` builds an installer for this computer into
