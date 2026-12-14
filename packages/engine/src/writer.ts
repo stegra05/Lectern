@@ -76,11 +76,15 @@ const FORMS: Record<Role, Form> = {
   case: termForm,
   contrast: form(
     z.object({
-      question,
+      question: z
+        .string()
+        .describe(
+          `Names both sides and the ONE dimension they differ on (never vague "How do A and B differ?"). At most ${LIMITS.frontWords} words.`,
+        ),
       sideA: short('The first side.'),
-      valueA: half('What holds for the first side.'),
+      valueA: half('What holds for the first side on that one dimension.'),
       sideB: short('The second side.'),
-      valueB: half('What holds for the second side.'),
+      valueB: half('What holds for the second side on that one dimension.'),
       extra,
     }),
     (v) => ({

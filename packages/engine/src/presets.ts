@@ -5,6 +5,7 @@ import type { FactKind } from './decide.ts'
 
 export interface Preset {
   plan: Record<FactKind, readonly Role[]>
+  roleCaps?: Partial<Record<Role, number>>
   examples: Partial<Record<Role, Record<string, unknown>>>
   mapRules: readonly string[]
   rules: readonly string[]
@@ -21,6 +22,11 @@ export const CONCEPT: Preset = {
     case: ['case'],
     diagram: ['diagram'],
     cause: ['why'],
+  },
+  roleCaps: {
+    'cloze-list': 2,
+    contrast: 3,
+    diagram: 1,
   },
   examples: {
     definition: {
