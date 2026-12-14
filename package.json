@@ -9,8 +9,8 @@
     "lint": "eslint .",
     "format": "prettier --write packages",
     "format:check": "prettier --check packages",
-    "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test",
+    "typecheck": "pnpm -r --parallel typecheck",
+    "test": "pnpm -r --parallel test",
     "test:e2e": "pnpm --filter @lectern/app test:e2e"
   },
   "devDependencies": {

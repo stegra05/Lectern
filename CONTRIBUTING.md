@@ -48,8 +48,11 @@ command line, and `.claude/skills/roadmap/SKILL.md` describes the whole system.
 ## Pull requests
 
 Every change reaches `v3` through a pull request, and CI must pass: lint, format, typecheck and
-unit tests, plus the app's end-to-end test. Its description names the issue it finishes with
-"Closes #N". The issue then closes, and moves to Done, when the pull request merges into `v3`.
+unit tests, plus the app's end-to-end test. CI scopes those checks to what changed: non-code
+changes skip code jobs, app-only changes skip engine checks, engine-only changes run
+`course.spec.ts` as a smoke end-to-end check only when engine code used by the app changes, and
+`workflow_dispatch` runs the full suite. The pull request description names the issue it finishes
+with "Closes #N". The issue then closes, and moves to Done, when the pull request merges into `v3`.
 
 A pull request does one thing and stays under 1,000 changed lines, so it can be read in one
 sitting. Whole-file deletions and renames do not count against that. Work larger than that is
