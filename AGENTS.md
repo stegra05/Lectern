@@ -5,7 +5,7 @@ Course of lecture PDFs in, trustworthy Anki deck out, made by cheap models (`v3`
 ## Layout & Docs
 - `packages/engine`: headless TypeScript engine (`src/api.ts` is the sole boundary).
 - `packages/app`: Electron shell talking to the engine via `src/shared/contract.ts`.
-- `docs/`: RFDs (`rfd/`), `status.md`, `architecture.md`, `README.md` (index). Update relevant RFDs and `docs/status.md` in the same PR when behavior or decisions change; track remaining work as GitHub issues, not doc notes.
+- `docs/`: RFDs (`rfd/`), `status.md`, `architecture.md`, `README.md` (index). Update relevant RFDs and `docs/status.md` in the same PR when behavior or decisions change (keep test counts out of `docs/status.md`; CI enforces passing tests); track remaining work as GitHub issues, not doc notes.
 - `design/`: design kit (`KIT.md`, binding), card field contract/gallery (`cards/`), icon, mood board.
 - Roadmap board: `.agents/skills/roadmap/SKILL.md` + `board.sh`. Start issues only from `Agent queue` (`board.sh view "Agent queue"`), set to `In progress`, and wait for Steffen's yes on `Decision`, `Verify`, or `costs money`. PRs reference `Closes #N`.
 

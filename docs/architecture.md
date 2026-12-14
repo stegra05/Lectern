@@ -388,8 +388,8 @@ cost is in the meter. `spend` still throws when the real cost is above the cap. 
 
 - The run passes the cap only by how far the replies in flight cost more than their reservation,
   and by the repeated input of a decision request with more than 200 questions (the adapter sends
-  it once per 200; `decisionReservation` counts it once). A hard limit needs an output limit per
-  call: #303. After the first failure no call starts.
+  it once per 200; `decisionReservation` counts it once). Requests carry no per-call output
+  limit (decided in #303 to avoid truncated builds). After the first failure no call starts.
 - The run fails, keeps the lectures it finished, and its run file records what it spent. Building
   again makes and pays only for the rest.
 - The app passes no `capUsd`, so it always uses 3 times the estimate.
@@ -787,7 +787,7 @@ Each of these is an issue; none is a promise in this file.
   have that role; the `cloze` example in the preset is never shown to a model. `name-two` is
   reached only from a `list` fact with exactly 2 items.
 - The cap can be exceeded by how far the replies in flight run past their reservation: requests
-  carry no output limit (#303).
+  carry no output limit (decided in #303).
 - `survey` (also used by `estimate`) renders every slide to PNG locally, so an estimate is free but
   not instant.
 - A changed PDF behind a built lecture is ignored; the stored sha256 is not compared.

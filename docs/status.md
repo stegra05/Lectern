@@ -1,7 +1,7 @@
 # Lectern v3: status
 
 What is true today. Update it in the pull request that changes it. What comes next lives on the
-[roadmap board](https://github.com/users/stegra05/projects/3), not here. Last updated 2026-11-17.
+[roadmap board](https://github.com/users/stegra05/projects/3), not here. Last updated 2026-12-14.
 
 ## Design
 
@@ -26,9 +26,7 @@ finished and building again pays only for the rest. Any failure of a build stops
 at once, and the run record counts the calls that were under way.
 
 `cards.yaml` holds each card as plain-text slots and where it comes from; one function builds the
-field HTML, at send and for the preview. A course built before this is built again. The cost cap
-counts calls in flight at their estimate, so a run cannot start a call that would pass it; a hard
-limit on the reply of one call is open as [#303](https://github.com/stegra05/lectern/issues/303).
+field HTML, at send and for the preview. A course built before this is built again. The cost cap counts calls in flight at their estimate, so a run cannot start a call that would pass it, without a per-call output token limit.
 Commands that write to one course run one after the other, and an edit during a build is refused.
 A PDF that cannot be read (password or damaged) is named with the reason and left out, and the
 rest of the course builds. Concept ids keep letters of any script and tell C, C++ and C# apart. A
@@ -59,7 +57,7 @@ deck and scores the answers.
 The default model is `gpt-6-luna`: one build with `gpt-6.1-terra` held 47.5% of the dev marks for
 about seven times the cost ([RFD 6](rfd/0006-money.md)).
 
-Engine tests: 261 pass, 2 skipped (live only, `LECTERN_LIVE=1`).
+Engine unit tests pass on the offline models (`pnpm check`); live OpenAI tests are skipped unless `LECTERN_LIVE=1`.
 
 ## App
 
@@ -70,10 +68,7 @@ changing, removing and writing a card, course details with changing the goal and
 deleting the course, settings with the OpenAI key,
 sending to Anki, past exam papers added in the course setup, in light and dark. Formulas are
 typeset in the card preview, and long courses fit on the course card. The app can be used with the
-keyboard from a new course to a changed card. 69 unit tests and 6 Playwright tests in 5 spec
-files (the course from a new course to its cards in Anki, a double click on Make my cards, a
-formula card, the keyboard, a map drag) pass on the offline models; 8 more, which take pictures,
-run only with `LECTERN_SHOTS`. `pnpm --filter @lectern/app shots` takes pictures of the
+keyboard from a new course to a changed card. App unit tests and Playwright tests across 5 spec files (the course from a new course to its cards in Anki, a double click on Make my cards, a formula card, the keyboard, a map drag) pass on the offline models; screenshot specs run only with `LECTERN_SHOTS`. `pnpm --filter @lectern/app shots` takes pictures of the
 screens into `out/shots`. `pnpm --filter @lectern/app package` builds an installer with the Anki
 note type files inside it; the macOS one, opened from its dmg on this Mac, reached the
 first-run screen and found its templates. A `v3.*` tag builds macOS, Windows and Linux installers into a
@@ -86,8 +81,8 @@ exams or takes it out of the course again. A file that cannot be read is named i
 what to do.
 
 A course can be deleted, which leaves its deck in Anki, and its goal changed for the lectures
-added later; renaming a course waits for
-[#334](https://github.com/stegra05/lectern/issues/334). Closing the window during a build or send
+added later; renaming a course is open as
+[#335](https://github.com/stegra05/lectern/issues/335). Closing the window during a build or send
 only hides it on macOS. Quitting then asks first and stops the command at a safe point, so a cut
 build keeps its run record and a cut send keeps its record of notes.
 
@@ -125,6 +120,6 @@ card arrived tagged `::own`.
 
 ## Not built
 
-Each is an issue on the roadmap board: a hard limit on the cost of one call (#303), renaming a
-course (#334), more card designs (#193), presets for other kinds of
+Each is an issue on the roadmap board: renaming a
+course (#335), more card designs (#193), presets for other kinds of
 course (#194), Copy for chat (#195), calibrating further checks (#105), typed answers (#128).

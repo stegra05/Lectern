@@ -50,6 +50,10 @@ right sidebar. His call: "Side panel then."
 - **A pull-up bottom drawer** in three heights. No source supported it on desktop, and at 720 px
   it cost half the map.
 - **Reflowing the track** when the panel opens.
+- **v2 slide text selection and quote highlighting (#103, #104)** landed on `main` after v3
+  branched and are deferred out of v3.0 to Vision
+  ([#364](https://github.com/stegra05/Lectern/issues/364)) so v3.0 keeps one slide thumbnail in
+  the side panel; credit `@leonhardmuehlmeyer` if carried later.
 
 ## Open
 

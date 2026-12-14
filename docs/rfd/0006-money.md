@@ -18,12 +18,11 @@
   calls in flight at their estimate: each call reserves its expected cost before it starts (its
   input by the estimate's measures, its reply at the estimate's figure for that kind of call),
   and the reservation is settled with the real cost when the call ends. A call that would take
-  what is spent plus what is reserved above the cap does not start, and the build fails. A run
-  can pass the cap only by how far the replies in flight run past their estimate, and a decision
-  request with more than 200 questions, whose input the provider is sent once per 200, by that
-  repeated input. A hard limit needs an output limit per call, which is open
-  ([#303](https://github.com/stegra05/Lectern/issues/303)). The lectures finished by then stay
-  saved, so building again pays only for the rest.
+  what is spent plus what is reserved above the cap does not start, and the build fails. Requests
+  carry no per-call `max_output_tokens` limit (decided in #303: avoiding truncated builds
+  outweighs a hard token ceiling), so a run can pass the cap only by how far replies already in
+  flight run past their estimate, or by a decision request's repeated input. The lectures finished
+  by then stay saved, so building again pays only for the rest.
 - **A stopped run records its cost** in `runs/NNN.json` like any other run, marked `failed`. A
   run stopped by quitting the app too: the app asks first, then waits for the calls under way.
 - **OpenAI only, for now.** Steffen has credits there. The Anthropic adapter was removed.

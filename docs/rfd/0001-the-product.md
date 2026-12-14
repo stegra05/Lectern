@@ -66,14 +66,16 @@ and writing cards. Sending through AnkiConnect. The headless engine with evals.
 comparison against the reference deck ([RFD 14](0014-the-quality-bar.md)), and adding lecture
 12 creates only new cards.
 
-**Expansions, in order:** 1 the feedback loop ([RFD 12](0012-feedback-loop.md)), 2 the study
-plan, 3 card designs and typed answers (milestone v3.3), then the quiz (Vision,
-[#127](https://github.com/stegra05/lectern/issues/127)). Each is a milestone on the
+**Expansions, in order:** 1 hosted models (`v3.1`), 2 the feedback loop ([RFD 12](0012-feedback-loop.md), `v3.2`), 3 the study plan (`v3.3`), 4 card designs and typed answers ([RFD 10](0010-card-designs.md), `v3.4`), 5 paid launch (`v3.5`). Each is a milestone on the
 [roadmap board](https://github.com/users/stegra05/projects/3).
 
 **Not in v3:** delivery as a double-click file, language courses, Lectern revising delivered
-cards on its own, a progress dashboard. **Vision, not planned:** progress read back from Anki, hosted keys and
-payment, a website.
+cards on its own, a progress dashboard. **Vision, not planned:** progress read back from Anki
+([#72](https://github.com/stegra05/lectern/issues/72)), themes view
+([#107](https://github.com/stegra05/lectern/issues/107)), multiple-choice quiz
+([#127](https://github.com/stegra05/lectern/issues/127)), Copy for chat
+([#195](https://github.com/stegra05/lectern/issues/195)), slide text selection and quote
+highlighting ([#364](https://github.com/stegra05/lectern/issues/364)).
 
 ## Lessons carried over from v1 and v2
 
@@ -91,5 +93,4 @@ Nothing is copied. These are the lessons to rewrite against; verify each on `mai
 
 ## Open
 
-- The model line-up per provider: [#130](https://github.com/stegra05/lectern/issues/130).
 - The exact quiz format: [#127](https://github.com/stegra05/lectern/issues/127).

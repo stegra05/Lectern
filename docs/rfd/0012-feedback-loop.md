@@ -2,7 +2,7 @@
 
 |           |                                                  |
 | --------- | ------------------------------------------------ |
-| **State** | decided, not built (expansion 1, v3.1)           |
+| **State** | decided, not built (expansion 2, v3.2)           |
 | **Date**  | 2026-11-13                                       |
 
 > **In one breath.** The student changes the deck by pressing closed actions on the result,
