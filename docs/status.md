@@ -71,8 +71,11 @@ typeset in the card preview, and long courses fit on the course card. The app ca
 keyboard from a new course to a changed card. App unit tests and Playwright tests across 5 spec files (the course from a new course to its cards in Anki, a double click on Make my cards, a formula card, the keyboard, a map drag) pass on the offline models; screenshot specs run only with `LECTERN_SHOTS`. `pnpm --filter @lectern/app shots` takes pictures of the
 screens into `out/shots`. `pnpm --filter @lectern/app package` builds an installer with the Anki
 note type files inside it; the macOS one, opened from its dmg on this Mac, reached the
-first-run screen and found its templates. A `v3.*` tag builds macOS, Windows and Linux installers into a
-draft prerelease ([`CONTRIBUTING.md`](../CONTRIBUTING.md)).
+first-run screen and found its templates. A `v3.*` tag builds `Lectern-macOS.dmg` (with Hardened
+Runtime entitlements and CI signing/notarisation when Apple Developer secrets are configured),
+Windows and Linux installers into a draft prerelease ([`CONTRIBUTING.md`](../CONTRIBUTING.md)), and
+`update-tap.yml` / `pages.yml` carry Homebrew cask bumps (skipping prereleases) and the `website/`
+deploy to `v3`.
 
 A whole course folder, dropped or chosen in the course setup, is sorted into lectures and past
 exams; the threshold of the sort was measured on two folders. The setup panel lists the rest as

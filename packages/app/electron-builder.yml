@@ -1,5 +1,5 @@
 # Installers for macOS, Windows and Linux: `pnpm --filter @lectern/app package`.
-# Unsigned: macOS and Windows warn on first open.
+# Signed and notarised on macOS when Apple Developer credentials are present; Windows stays unsigned.
 appId: com.steffengrabert.lectern
 productName: Lectern
 artifactName: Lectern-${version}-${os}-${arch}.${ext}
@@ -16,10 +16,12 @@ extraResources:
     to: anki
 mac:
   target: dmg
+  artifactName: Lectern-macOS.dmg
   category: public.app-category.education
-  # Ad hoc, so an Apple Silicon Mac runs it, and the same here as in CI: a development
-  # certificate in the local keychain is never picked up.
-  identity: '-'
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: resources/entitlements.mac.plist
+  entitlementsInherit: resources/entitlements.mac.plist
 win:
   target: nsis
 linux:

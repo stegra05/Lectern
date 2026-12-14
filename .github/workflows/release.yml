@@ -4,7 +4,8 @@ name: Release
 #   git tag v3.0.0-alpha.1 && git push origin v3.0.0-alpha.1
 # The tag names the version. Each platform builds its installer, then one job puts them all in
 # a single draft prerelease, so the v2 release stays the latest. Review the draft, then publish.
-# Nothing is signed or notarised yet.
+# macOS builds sign and notarise when Apple Developer secrets are set; otherwise CI falls back to
+# an ad-hoc build.
 
 on:
   push:
@@ -28,8 +29,23 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @lectern/app package -c.extraMetadata.version=${GITHUB_REF_NAME#v}
+      - name: Build installer
         shell: bash
+        env:
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          extra=()
+          if [ -z "${CSC_LINK:-}" ]; then
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+            if [ "$(uname -s)" = "Darwin" ]; then
+              extra+=(-c.mac.identity=-)
+            fi
+          fi
+          pnpm --filter @lectern/app package -c.extraMetadata.version="${GITHUB_REF_NAME#v}" "${extra[@]}"
       - uses: actions/upload-artifact@v7
         with:
           name: installer-${{ matrix.os }}
@@ -51,6 +67,7 @@ jobs:
       - run: >
           gh release create "$GITHUB_REF_NAME" installers/*
           --repo "$GITHUB_REPOSITORY" --draft --prerelease --verify-tag
-          --title "Lectern $GITHUB_REF_NAME" --notes "Unsigned test build of Lectern v3."
+          --title "Lectern $GITHUB_REF_NAME"
+          --notes "Lectern v3 prerelease build. macOS installers are signed and notarised when Apple Developer secrets are configured; Windows installers are unsigned."
         env:
           GH_TOKEN: ${{ github.token }}
