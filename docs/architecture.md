@@ -32,7 +32,7 @@ src/commands.ts       CommandSchema and the Event type: what crosses the boundar
 src/ports.ts          every dependency from outside: Store, PdfPort, ModelPort, DecisionsPort, AnkiPort, TemplatesPort
 src/build.ts          the build and estimate commands: the whole pipeline
 src/ask.ts            the one place that spends money: metering and the cap
-src/decide.ts         the closed lists, the decision questions, ORGANISATION_THRESHOLD
+src/decide.ts         the closed lists, the decision questions, ORGANISATION_THRESHOLD, EXAM_CONTEXT_THRESHOLD
 src/mapper.ts         the slide reading and the sorting of facts: prompts and reply schemas
 src/tree.ts           code that builds, checks and repairs the map
 src/exams.ts          past exam papers: questions, families, answers
@@ -134,14 +134,14 @@ flowchart TD
 | 5 | Settle the map | code | The sorted facts, earlier concepts | A tree that is always usable | `settleMap` in `tree.ts` |
 | 6 | Kind of fact | decision | The lecture as text plus the pictures of the slides the facts come from; one `choice` question per fact | One of nine kinds per fact (`FACT_KINDS`) | `kindsOf` in `build.ts`, `ask.factKind` in `decide.ts` |
 | 7 | Worth of a fact | decision | One fact with the name of its concept, as the whole input of its own request | A score from 0 to 3 on four levels, stored on the fact | `factInput`, `WORTH_LEVELS` in `decide.ts` |
-| 8 | Past exams | generative: one call per new paper, one for all questions, one per family | Paper text; all questions with the lectures and their concepts; one family's question with its lecture's slides | Questions (`exams.json`); families placed in a lecture and concept; per family one answer fact | `exams.ts`, `addExamAnswers` and `examFact` in `build.ts` |
+| 8 | Past exams | generative: one call per new paper, one for all questions, one per family | Paper text; all questions with the lectures and their concepts; one family's question with its lecture's slides | Questions (`exams.json`); families placed in a lecture and concept; per family a standalone verdict (`standalone`) and one answer fact | `exams.ts`, `addExamAnswers` and `examFact` in `build.ts` |
 | 9 | Plan | code | The topics and slide counts of all lectures of the build, the worth of every fact, goal, preset | A list of slots per lecture: concept, fact, card type | `plan` in `plan.ts` |
 | 10 | Ids | code | Slot, lecture, concept id, role | `<lecture>-<concept>-<role>-<n>` | `cardId` in `cards/model.ts` |
 | 11 | Fill | generative | The whole lecture, concept, fact, card type, preset rules, one example of the type | One filled form | `createWriter` in `writer.ts` |
 | 12 | Gate | code | The slots | A list of problems, empty means pass | `validateDraft`, `leansOnSlides`, `saysNothing` in `cards/validate.ts` |
 | 13 | Split or repair | generative | The rejected slots, every problem, the same brief | A fixed form, or two or three forms | `writer.repair`, `writer.split` |
 | 14 | Store | code | Passing slots, place in the course, slide text | The card as stored: slots in plain text, lecture, concept, slide, excerpt, exam | `fromDraft` in `cards/slots.ts`, `toCard` in `cards/model.ts` |
-| 15 | Organisation check | decision | The card alone: question and answer | Probability that the card is about course organisation; at 0.2 or more the card is dropped | `ORGANISATION_THRESHOLD`, `cardInput` in `decide.ts` |
+| 15 | Post-gate decision checks | decision | The card alone (`cardInput`) for organisation; the question alone (`questionInput`) for exam cards other than `cloze-list` | Dropped without repair if organisation >= 0.2 (`ORGANISATION_THRESHOLD`) or exam context needed >= 0.15 (`EXAM_CONTEXT_THRESHOLD`) | `ORGANISATION_THRESHOLD`, `EXAM_CONTEXT_THRESHOLD`, `cardInput`, `questionInput` in `decide.ts` |
 | 16 | Exact twins | code | Questions of new cards against earlier and new cards | An identical question is dropped | `findClashes` in `clash.ts` |
 | 17 | Save | code | One finished lecture | `cards.yaml`, `lecture.json`, `decisions.json`, `course.json`; with the last lecture `exams.json`; once per run `runs/NNN.json` | `saveLecture`, `saveExams`, `build` in `build.ts` |
 | 18 | Send | code through AnkiConnect | Cards not yet in Anki | Decks, note types, media, notes | `send` in `deliver.ts` |
@@ -343,10 +343,11 @@ A failure ends in `failed` with a message and a fix, never a throw (`createEngin
 | Kind of fact | choice of 9, one per fact | lecture, with the pictures of the facts' slides | always applied; invalid answer gives `definition` |
 | Worth of a fact | score on 4 levels, one request per fact | the fact and its concept name | orders the facts; nothing dropped |
 | About course organisation | predicate | the card alone | at or above 0.2 (`ORGANISATION_THRESHOLD`): the card is dropped |
+| Needs unseen exam context | predicate | the question alone (`questionInput`, exam cards except `cloze-list`) | at or above 0.15 (`EXAM_CONTEXT_THRESHOLD`): the card is dropped |
 
 Everything else that rejects a card is code: the hard limits, `leansOnSlides`, `saysNothing`, and
 the exact-twin rule. A check that has not been measured on labelled data does not run ([RFD 5](rfd/0005-decision-models.md)); that is why
-only the organisation check exists as a decision that acts. Further checks are issue #105.
+only the measured organisation and exam-context checks exist as decisions that act. Further checks are issue #105.
 
 ## 5. Where money is spent, the estimate and the cap
 

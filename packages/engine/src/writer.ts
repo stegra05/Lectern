@@ -269,6 +269,7 @@ export function createWriter(ask: AskModel, preset: Preset): Writer {
         ? [
             `Past exams asked: ${job.fact.exam.question}`,
             'Ask what that question asks, within the limits of the card.',
+            'Keep any SQL query, formula, schema, or comparison baseline needed to answer inside the question itself; never refer to "the query" or "the diagram" without showing it.',
           ]
         : []),
       `Card type: ${job.role}. ${ROLE_SPECS[job.role].use}`,

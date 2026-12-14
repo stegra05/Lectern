@@ -11,19 +11,21 @@
 
 ## Decision
 
-- **Closed questions go to a decision model**: kind of fact, worth of a fact, organisation, and
-  the kind of an added file, unless its name already keeps it out (see below).
+- **Closed questions go to a decision model**: kind of fact, worth of a fact, organisation,
+  exam-context dependence (`needsExamContext` on exam cards), and the kind of an added file, unless
+  its name already keeps it out (see below).
   OpenAI's `POST /v1/decisions` on `gpt-6-luna` (GA since 2026-10-22; raised from 200 to
   400 questions per request, verified live 2026-12-14, so the adapter sends 400). Google's `gemini-decision-1` exists
   but has no adapter. Neither returns explanations or publishes accuracy. About 2,000
   decisions for a course cost two to three cents.
 - **The input is as small as the question.** A card alone for the organisation check, one fact
   alone for its worth.
-- **A check runs only with a measured threshold, and it acts.** A strong model labels a few
-  hundred examples from Entrepreneurship, Steffen spot-checks about thirty, and a threshold is
-  set. A check that only flags is not run. Today only the organisation check exists: at 0.2 or
-  more (`ORGANISATION_THRESHOLD`) the card is dropped without repair, because no rewording fixes
-  a fact about course administration.
+- **A check runs only with a measured threshold, and it acts.** A strong model labels examples,
+  Steffen or an audit verifies them, and a threshold is set. A check that only flags is not run.
+  Two post-gate card checks run today: at `0.2` or more (`ORGANISATION_THRESHOLD`), a card about
+  course organisation is dropped without repair; for exam cards other than `cloze-list`, at
+  `0.15` or more on the question alone (`EXAM_CONTEXT_THRESHOLD`, calibrated across 25 exam
+  questions on `gpt-6-luna`), a card that needs unseen paper context is dropped without repair.
 
 ## Why
 

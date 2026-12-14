@@ -281,8 +281,8 @@ export function script(request: ModelRequest): unknown {
   }
   if (request.prompt.startsWith('A question past exams')) {
     return request.prompt.includes('Kickstarter')
-      ? { answer: EXAM_GAP, items: 0, slide: 0, fromSlides: false }
-      : { answer: EXAM_ANSWER, items: 0, slide: 2, fromSlides: true }
+      ? { standalone: true, answer: EXAM_GAP, items: 0, slide: 0, fromSlides: false }
+      : { standalone: true, answer: EXAM_ANSWER, items: 0, slide: 2, fromSlides: true }
   }
   const map = MAPS[/^Lecture file: (.+)$/m.exec(request.context)?.[1] ?? '']
   const concepts = map?.topics.flatMap((t) => t.concepts) ?? []

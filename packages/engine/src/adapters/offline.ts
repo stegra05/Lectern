@@ -111,6 +111,7 @@ export function offlineModel(delayMs = 0): ModelPort {
         }
       } else if (request.prompt.startsWith('A question past exams')) {
         data = {
+          standalone: true,
           answer: 'An answer to this past exam question, written without the slides.',
           items: 0,
           slide: 0,

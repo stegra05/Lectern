@@ -522,6 +522,50 @@ describe('cloze, code, tooLong, saysNothing and leansOnSlides', () => {
           'the answer is a placeholder ("not stated" / "unspecified"); state the actual fact or drop the card',
         ],
       ],
+      [
+        {
+          front:
+            'Welche Angaben sind für Athlet:innen, Disziplinen, Nationen und Wettkämpfe erforderlich?',
+          answers: [
+            'Die Funktionalitätsangaben im ==ER-Diagramm==, unter Berücksichtigung der beschriebenen Einschränkungen.',
+          ],
+          extra: 'Ohne Diagramm und Einschränkungen nicht eindeutig bestimmbar.',
+        },
+        [
+          'the card says information is missing or refers to unseen exam options; state a standalone fact or drop the card',
+        ],
+      ],
+      [
+        {
+          role: 'why',
+          front: 'Was verhindert, die vier Fehler einer SQL-Anfrage samt Gründen anzugeben?',
+          answers: [
+            'Die ==Zeilen der SQL-Anfrage fehlen==, daher lassen sich Fehler nicht nennen.',
+          ],
+        },
+        [
+          'the card says information is missing or refers to unseen exam options; state a standalone fact or drop the card',
+        ],
+      ],
+      [
+        {
+          front: 'Welche Aussage zur Normalisierung trifft zu?',
+          answers: ['Die Aussage aus ==Option A bis C== trifft zu.'],
+        },
+        [
+          'the card says information is missing or refers to unseen exam options; state a standalone fact or drop the card',
+        ],
+      ],
+      [
+        {
+          front: 'Which growth strategy is safest?',
+          answers: ['==Penetration== combines existing products and existing markets.'],
+          extra: 'Options A-D compared.',
+        },
+        [
+          'the card says information is missing or refers to unseen exam options; state a standalone fact or drop the card',
+        ],
+      ],
     ]
     for (const [over, expected] of cases) expect(saysNothing(draft(over))).toEqual(expected)
   })
