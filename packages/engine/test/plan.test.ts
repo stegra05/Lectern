@@ -116,6 +116,9 @@ describe('plan & budget', () => {
       'risk fact 2: definition',
     ])
 
+    expect(Object.values(preset.plan).flat()).not.toContain('cloze')
+    expect(preset.examples.cloze).toBeUndefined()
+
     const full = [worth(concept('a', ['case', 'case', 'case', 'case']), 3, 3, 3, 3)]
     const r = plan(
       [{ topics: topics(concept('risk', ['definition'], { since: 1 }), ...full), slides: 4 }],

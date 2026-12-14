@@ -24,7 +24,10 @@
 - **The concept preset** is accepted as the working preset. A course that is not a concept
   course gets it too, with no quality statement ([#111](https://github.com/stegra05/lectern/issues/111)).
 - **Decided on the draft**: a ninth kind of fact, `cause`, which becomes a "why" card; a "why"
-  answer is one sentence, a second step allowed; a list of exactly two becomes "name two".
+  answer is one sentence, a second step allowed; a list of exactly two becomes "name two". On
+  2026-12-14 ([#131](https://github.com/stegra05/lectern/issues/131)), removed the unused prose
+  `cloze` example from `CONCEPT` so only `cloze-list` is planned automatically (`cloze` remains
+  available for student-authored own cards).
 
 **Map rules** of the concept preset: only what can be examined is a concept, never the
 organisation of the course; several angles per idea as separate facts; a list fact is a named

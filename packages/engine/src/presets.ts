@@ -75,11 +75,6 @@ export const CONCEPT: Preset = {
       items: ['character', 'capacity', 'capital', 'collateral', 'conditions'],
       extra: 'Banks judge them from past financial statements and projections.',
     },
-    cloze: {
-      sentence:
-        'Market development can target a new {{c1::geographical}} market, a new {{c2::demographic}} market, or a new {{c3::product use}}.',
-      extra: '',
-    },
   },
   mapRules: [
     'Only what can be examined is a concept. The organisation of the course is never one: the lecturer, dates, grading, assignments, the agenda, a recap of the last session, reading lists, instructions for a class exercise.',
