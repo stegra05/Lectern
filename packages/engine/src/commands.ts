@@ -28,6 +28,7 @@ export const CommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('course'), course }),
   z.object({ type: z.literal('cards'), course, lecture }),
   z.object({ type: z.literal('goal'), course, goal: z.enum(GOALS) }),
+  z.object({ type: z.literal('rename'), course, name: z.string().trim().min(1) }),
   z.object({ type: z.literal('delete'), course }),
   z.object({ type: z.literal('create'), name: z.string().trim().min(1), goal }),
   z.object({ type: z.literal('slide'), course, lecture, slide: z.number().int().positive() }),
@@ -89,6 +90,7 @@ export type Event =
   | { type: 'slide'; lecture: number; slide: number; png: string }
   | { type: 'created'; course: string }
   | { type: 'goal'; course: string; goal: Goal }
+  | { type: 'renamed'; course: string; name: string }
   | { type: 'deleted'; course: string }
   | ({ type: 'added'; course: string } & Added)
   | { type: 'moved'; course: string; file: string; to: Shelf | 'out' }

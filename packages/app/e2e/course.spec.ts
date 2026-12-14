@@ -349,15 +349,34 @@ test('from creating a course to its cards in Anki, and a lecture added later', a
     await expect(status.locator('b').first()).toHaveText(made!)
   })
 
+  await test.step('details: rename the course while Anki keeps its deck name', async () => {
+    const notesBefore = await launched.notes()
+    await expect(panel).toContainText('Its deck in Anki keeps its name.')
+    const input = panel.getByLabel('Course name')
+    await input.fill('Venture Creation')
+    await panel.getByRole('button', { name: 'Save' }).click()
+    await expect(page.getByRole('navigation', { name: 'Location' })).toContainText(
+      'Venture Creation',
+    )
+    await expect
+      .poll(async () => (JSON.parse(await readFile(courseFile, 'utf8')) as { name: string }).name)
+      .toBe('Venture Creation')
+    await page.getByRole('button', { name: 'Courses' }).click()
+    await expect(page.getByRole('button', { name: /Venture Creation/ })).toBeVisible()
+    await page.getByRole('button', { name: /Venture Creation/ }).click()
+    await status.getByRole('button', { name: 'Details' }).click()
+    expect(await launched.notes()).toEqual(notesBefore)
+  })
+
   await test.step('delete the course: asked first, Anki keeps its deck', async () => {
     const notes = (await launched.notes()).length
     await panel.getByRole('button', { name: 'Delete course' }).click()
-    const ask = panel.getByRole('group', { name: 'Delete Entrepreneurship?' })
+    const ask = panel.getByRole('group', { name: 'Delete Venture Creation?' })
     await expect(ask).toContainText('Its deck in Anki stays as it is, with your progress')
     await ask.getByRole('button', { name: 'Keep course' }).click()
     await expect(ask).toHaveCount(0)
     await panel.getByRole('button', { name: 'Delete course' }).click()
-    await panel.getByRole('button', { name: 'Delete Entrepreneurship' }).click()
+    await panel.getByRole('button', { name: 'Delete Venture Creation' }).click()
     await expect(page.getByRole('heading', { name: 'Start your first course' })).toBeVisible()
     expect(await readdir(launched.courses)).toEqual([])
     expect(await launched.notes()).toHaveLength(notes)

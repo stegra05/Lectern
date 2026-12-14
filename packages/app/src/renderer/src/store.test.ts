@@ -237,6 +237,16 @@ describe('the key, adding files, goal, delete and timeLeft', () => {
     expect(useStore.getState().goal).toBe('pass')
     expect(useStore.getState().failure?.message).toBe('The course file cannot be written.')
 
+    handlers.rename = (cmd) =>
+      cmd.type === 'rename' && cmd.name === 'Bad'
+        ? [failed('Lectern is making the cards of this course.')]
+        : [{ type: 'renamed', course: 'a', name: 'Renamed' }]
+    expect(await useStore.getState().renameCourse('Renamed')).toBe(true)
+    expect(useStore.getState().course?.name).toBe('Renamed')
+    expect(await useStore.getState().renameCourse('Bad')).toBe(false)
+    expect(useStore.getState().course?.name).toBe('Renamed')
+    expect(useStore.getState().failure?.message).toBe('Lectern is making the cards of this course.')
+
     handlers.delete = () => [failed('Lectern is making the cards of this course.')]
     await useStore.getState().deleteCourse()
     expect(useStore.getState().screen).toBe('course')
