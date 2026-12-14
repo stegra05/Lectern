@@ -136,10 +136,10 @@ const UNSEEN_OPTIONS =
   /\b(?:options?|antwort(?:en|möglichkeiten)?)\s+[A-E]\s*(?:[-,\u2013]|to|bis|und|and|&)\s*[A-E]\b/i
 
 const GENERIC_CONTRAST =
-  /^(?:how\s+do(?:es)?\s+.+?\s+differ|what\s+(?:is|are)\s+the\s+(?:main\s+)?differences?\s+between\s+.+|wie\s+unterscheiden\s+sich\s+.+|was\s+(?:ist|sind)\s+der\s+unterschied\s+zwischen\s+.+)\??$/i
+  /^(?:how\s+do(?:es)?\s+.+?\s+differ|what\s+(?:is|are)\s+the\s+(?:main\s+)?differences?\s+between\s+.+|wie\s+unterscheiden\s+sich\s+.+|was\s+(?:ist|sind)\s+(?:der|die)\s+unterschiede?\s+zwischen\s+.+)\??$/i
 
 const CONTRAST_DIMENSION =
-  /\b(?:in|on|regarding|with respect to|in terms of|by|for|bei|hinsichtlich|bezüglich|im hinblick auf)\b|:\s*\S+/i
+  /\b(?:in|on|regarding|with respect to|in terms of|by|for|bei|hinsichtlich|bezüglich|im hinblick auf)\b/i
 
 const stems = (text: string): string[] => {
   const plain = text.replace(/==/g, '')
@@ -198,7 +198,14 @@ export function saysNothing(draft: Draft): string[] {
     return problems
   }
   if (draft.role === 'contrast') {
-    if (GENERIC_CONTRAST.test(front) && !CONTRAST_DIMENSION.test(front)) {
+    const colon = front.indexOf(':')
+    const prefixNamesSides =
+      colon > 0 && /\b(?:vs\.?|versus|and|und|or|oder)\b/i.test(front.slice(0, colon))
+    const contrastBody = prefixNamesSides ? front.slice(colon + 1).trim() : front
+    if (
+      (GENERIC_CONTRAST.test(front) || (prefixNamesSides && GENERIC_CONTRAST.test(contrastBody))) &&
+      !CONTRAST_DIMENSION.test(contrastBody)
+    ) {
       problems.push('name the dimension both sides differ on, not just that they differ')
     }
     if (wordingKey(answers[0] ?? '') === wordingKey(answers[1] ?? '')) {

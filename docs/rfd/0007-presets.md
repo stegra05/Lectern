@@ -55,8 +55,10 @@ none of substance) and brought "why" cards, at no extra cost (18.6 cents, 17.5 m
 
 What it did not fix: definitions still restate the question, because a cheap model does not
 follow that rule from text alone; near-identical cards per concept; lists and contrasts two to
-three times too frequent. The next gains are in code, not in more rules
-([#110](https://github.com/stegra05/lectern/issues/110)).
+three times too frequent. [#110](https://github.com/stegra05/lectern/issues/110) later added
+within-concept near-duplicate merging (`mergeNearDuplicateFacts` in `tree.ts`), per-concept
+`roleCaps` in `CONCEPT` (`cloze-list`: 2, `contrast`: 3, `diagram`: 1), and single-dimension
+contrast prompts and checks (`writer.ts`, `validate.ts`).
 
 ## Test courses
 

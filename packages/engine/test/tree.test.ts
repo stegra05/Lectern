@@ -373,4 +373,71 @@ describe('mergeNearDuplicateFacts', () => {
     ])
     expect(kept[0]!.concepts[0]!.facts).toHaveLength(8)
   })
+
+  it('merges near-duplicates before truncating to 12 facts and keeps slide source on off-slide exam merge', () => {
+    const settled = settleMap(
+      {
+        title: 'Financing',
+        topics: [
+          {
+            name: 'Funding',
+            concepts: [
+              {
+                name: 'Loans',
+                facts: [
+                  {
+                    text: 'Bank loans usually require no ownership stake in the venture, letting founders retain full control.',
+                    slide: 2,
+                    items: 0,
+                  },
+                  {
+                    text: 'Bank loans usually require no ownership stake in the venture, letting founders retain full control today.',
+                    slide: 3,
+                    items: 0,
+                  },
+                  ...Array.from({ length: 11 }, (_, i) => ({
+                    text: `Distinct loan property number ${i + 10} applies to collateral screening.`,
+                    slide: 2,
+                    items: 0,
+                  })),
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      { slides: 5, earlier: new Map(), fallbackTitle: 'Fallback' },
+    )
+    const facts = settled.topics[0]!.concepts[0]!.facts
+    expect(facts).toHaveLength(12)
+    expect(facts.at(-1)!.text).toContain('property number 20')
+
+    const examAndSlide = mergeNearDuplicateFacts([
+      {
+        name: 'Funding',
+        concepts: [
+          {
+            id: 'loans',
+            name: 'Loans',
+            slides: [1, 4],
+            facts: [
+              {
+                text: 'Bank loans usually require no ownership stake in the venture, helping founders retain full control today.',
+                slide: 1,
+                kind: 'definition',
+                exam: { question: 'Why choose bank loans?', papers: 2, fromSlides: false },
+              },
+              {
+                text: 'Bank loans usually require no ownership stake in the venture, helping founders retain full control.',
+                slide: 4,
+                kind: 'definition',
+              },
+            ],
+          },
+        ],
+      },
+    ])
+    expect(examAndSlide[0]!.concepts[0]!.facts).toHaveLength(1)
+    expect(examAndSlide[0]!.concepts[0]!.facts[0]!.slide).toBe(4)
+  })
 })

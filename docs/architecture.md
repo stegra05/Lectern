@@ -131,11 +131,11 @@ flowchart TD
 | 2 | Estimate and cap | code | characters, slide and image counts, goal, past papers, model prices | `estimate` event: cards, `costUsd`, `costEur`, `capUsd` | `estimate` in `cost.ts` |
 | 3 | Read each slide | generative, `low`, one call per slide | The lecture as text (cached), the slide's picture, a narrow question | The facts this slide states or shows, each with the name of its concept; a set named as one fact | `askSlide` in `mapper.ts` |
 | 4 | Sort the facts | generative, `medium`, one call per lecture | The lecture, every fact with an id, the course vocabulary | Title, topics, concepts with their fact ids, and the ids of repeats | `askGroups` in `mapper.ts`, `fromGroups` in `tree.ts` |
-| 5 | Settle the map | code | The sorted facts, earlier concepts | A tree that is always usable | `settleMap` in `tree.ts` |
+| 5 | Settle the map | code | The sorted facts, earlier concepts | A tree that is always usable, with near-identical facts merged (`mergeNearDuplicateFacts`) | `settleMap` in `tree.ts` |
 | 6 | Kind of fact | decision | The lecture as text plus the pictures of the slides the facts come from; one `choice` question per fact | One of nine kinds per fact (`FACT_KINDS`) | `kindsOf` in `build.ts`, `ask.factKind` in `decide.ts` |
 | 7 | Worth of a fact | decision | One fact with the name of its concept, as the whole input of its own request | A score from 0 to 3 on four levels, stored on the fact | `factInput`, `WORTH_LEVELS` in `decide.ts` |
 | 8 | Past exams | generative: one call per new paper, one for all questions, one per family | Paper text; all questions with the lectures and their concepts; one family's question with its lecture's slides | Questions (`exams.json`); families placed in a lecture and concept; per family a standalone verdict (`standalone`) and one answer fact | `exams.ts`, `addExamAnswers` and `examFact` in `build.ts` |
-| 9 | Plan | code | The topics and slide counts of all lectures of the build, the worth of every fact, goal, preset | A list of slots per lecture: concept, fact, card type | `plan` in `plan.ts` |
+| 9 | Plan | code | The topics and slide counts of all lectures of the build after exam-answer dedup (`mergeNearDuplicateFacts`), the worth of every fact, goal, preset | A list of slots per lecture: concept, fact, card type, respecting `preset.roleCaps` | `plan` in `plan.ts` |
 | 10 | Ids | code | Slot, lecture, concept id, role | `<lecture>-<concept>-<role>-<n>` | `cardId` in `cards/model.ts` |
 | 11 | Fill | generative | The whole lecture, concept, fact, card type, preset rules, one example of the type | One filled form | `createWriter` in `writer.ts` |
 | 12 | Gate | code | The slots | A list of problems, empty means pass | `validateDraft`, `leansOnSlides`, `saysNothing` in `cards/validate.ts` |
@@ -225,7 +225,11 @@ measurement is in the comment at the top of `exams.ts`.
 - A concept that an earlier lecture introduced (`since`) stands for exactly `RECURRING_CARDS` (1)
   more card, its best fact, whatever the goal.
 - The kind of a fact and the preset pick the card type from `preset.plan[kind]`, taken in turn
-  within one concept. A `list` fact of exactly 2 items becomes `name-two`.
+  within one concept. A `list` fact of exactly 2 items becomes `name-two`. `preset.roleCaps`
+  (`cloze-list`: 2, `contrast`: 3, `diagram`: 1) bounds per-concept repetition for non-exam
+  candidates: extra `diagram` slots fall back to `definition`, and extra non-exam `cloze-list` or
+  `contrast` candidates are skipped so freed budget flows to other concepts. Exam facts are never
+  dropped by caps.
 - A concept the goal leaves without a card is returned as `beyondGoal` and named in the decisions.
 
 **10. Ids (code).** `cardId` (`cards/model.ts`) is `<lecture>-<concept id>-<role>-<n>`. The wording is
@@ -416,6 +420,7 @@ whole lecture was the input, the decision model said yes to nearly everything (`
 A **preset** (`Preset` in `presets.ts`) is the hand-written method for writing cards:
 
 - `plan`: which card types a fact of each of the nine kinds becomes (taken in turn),
+- `roleCaps`: optional per-concept card type limits (`cloze-list`: 2, `contrast`: 3, `diagram`: 1),
 - `examples`: one filled form per card type, shown to the model,
 - `mapRules`: what counts as a concept and a fact,
 - `rules`: how a card is worded.
@@ -486,7 +491,8 @@ Further rules in `validateDraft`: the role exists, answer and label counts match
 slot, plain text only (no line breaks, no HTML except `<sub>` and `<sup>`, no Markdown bold, no `$`
 maths), the cited slide is a slide of the concept, only `code` takes a listing. Outside
 `validateDraft`: `leansOnSlides` and `saysNothing` (section 3, step 12), which apply to
-model-written cards only.
+model-written cards only (`saysNothing` also checks that `contrast` fronts name a single dimension
+rather than generic "how do A and B differ" phrasing).
 
 ## 10. The course on disk
 

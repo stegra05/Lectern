@@ -207,7 +207,15 @@ function isNearDuplicate(a: Fact, pa: Profile, b: Fact, pb: Profile): boolean {
 function mergeFactPair(base: Fact, incoming: Fact): Fact {
   const preferIncoming = incoming.text.trim().length > base.text.trim().length
   const winner = preferIncoming ? incoming : base
-  const slide = winner.slide > 0 ? winner.slide : preferIncoming ? base.slide : incoming.slide
+  const loser = preferIncoming ? base : incoming
+  const winnerIsOffSlideExam = winner.exam?.fromSlides === false
+  const loserIsOnSlides = !loser.exam || loser.exam.fromSlides
+  const slide =
+    winnerIsOffSlideExam && loserIsOnSlides && loser.slide > 0
+      ? loser.slide
+      : winner.slide > 0
+        ? winner.slide
+        : loser.slide
   const worth =
     base.worth !== undefined && incoming.worth !== undefined
       ? Math.max(base.worth, incoming.worth)
@@ -277,7 +285,7 @@ export function settleMap(out: MapOutput, ctx: MapContext): Settled {
       const id = conceptId(name)
       const first = byId.get(id)
       if (first) {
-        first.facts = [...first.facts, ...facts].slice(0, FACTS_PER_CONCEPT)
+        first.facts = [...first.facts, ...facts]
         first.slides = slidesOf(first.facts)
         continue
       }
@@ -287,7 +295,7 @@ export function settleMap(out: MapOutput, ctx: MapContext): Settled {
         name: known?.name ?? name,
         slides: [],
         ...(known ? { since: known.lecture } : {}),
-        facts: facts.slice(0, FACTS_PER_CONCEPT),
+        facts,
       }
       settled.slides = slidesOf(settled.facts)
       byId.set(id, settled)
@@ -296,6 +304,12 @@ export function settleMap(out: MapOutput, ctx: MapContext): Settled {
     if (concepts.length > 0)
       rawTopics.push({ name: topic.name.trim() || `Topic ${t + 1}`, concepts })
   }
-  const topics = mergeNearDuplicateFacts(rawTopics)
+  const topics = mergeNearDuplicateFacts(rawTopics).map((topic) => ({
+    ...topic,
+    concepts: topic.concepts.map((concept) => {
+      const facts = concept.facts.slice(0, FACTS_PER_CONCEPT)
+      return { ...concept, facts, slides: slidesOf(facts) }
+    }),
+  }))
   return { title, topics, leftOut: unusedSlides(topics, ctx.slides) }
 }
