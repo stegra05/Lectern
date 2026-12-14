@@ -100,6 +100,7 @@ interface State {
   addLeftOut: (path: string, to: 'slides' | 'exams') => Promise<void>
   moveFile: (file: string, to: 'slides' | 'exams' | 'out') => Promise<void>
   setGoal: (goal: Goal) => Promise<void>
+  renameCourse: (name: string) => Promise<boolean>
   deleteCourse: () => Promise<void>
   build: () => Promise<void>
   send: () => Promise<void>
@@ -436,6 +437,26 @@ export const useStore = create<State>((set, get) => {
       if (open !== course.id || !now) return
       set(failure ? { failure, goal: now.goal } : { course: { ...now, goal } })
       await estimate()
+    },
+
+    async renameCourse(name) {
+      const { course } = get()
+      const trimmed = name.trim()
+      if (!course || !trimmed) return false
+      const events = await ask({ type: 'rename', course: course.id, name: trimmed })
+      const failure = failureOf(events)
+      const renamed = events.find((e) => e.type === 'renamed')
+      const now = get().course
+      if (open !== course.id || !now) return false
+      if (failure || !renamed) {
+        if (failure) set({ failure })
+        return false
+      }
+      set({
+        course: { ...now, name: renamed.name },
+        courses: get().courses.map((c) => (c.id === course.id ? { ...c, name: renamed.name } : c)),
+      })
+      return true
     },
 
     async deleteCourse() {

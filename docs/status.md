@@ -80,9 +80,9 @@ left out, adds a left-out file by hand, and moves a file without cards between l
 exams or takes it out of the course again. A file that cannot be read is named in the panel with
 what to do.
 
-A course can be deleted, which leaves its deck in Anki, and its goal changed for the lectures
-added later; renaming a course is open as
-[#335](https://github.com/stegra05/lectern/issues/335). Closing the window during a build or send
+A course can be deleted, which leaves its deck in Anki, renamed in the app while leaving any
+sent Anki deck untouched, and its goal changed for the lectures
+added later. Closing the window during a build or send
 only hides it on macOS. Quitting then asks first and stops the command at a safe point, so a cut
 build keeps its run record and a cut send keeps its record of notes.
 
@@ -120,6 +120,5 @@ card arrived tagged `::own`.
 
 ## Not built
 
-Each is an issue on the roadmap board: renaming a
-course (#335), more card designs (#193), presets for other kinds of
+Each is an issue on the roadmap board: more card designs (#193), presets for other kinds of
 course (#194), Copy for chat (#195), calibrating further checks (#105), typed answers (#128).

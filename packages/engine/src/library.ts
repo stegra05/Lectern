@@ -240,6 +240,18 @@ export async function setGoal(store: Store, course: string, goal: Goal): Promise
   await writeJson(store, paths.course(course), { ...(await courseFile(store, course)), goal })
 }
 
+export async function renameCourse(store: Store, course: string, name: string): Promise<string> {
+  const trimmed = name.trim()
+  if (trimmed === '') {
+    throw new EngineError('Give the course a name.', 'Write at least one word, then save.')
+  }
+  await writeJson(store, paths.course(course), {
+    ...(await courseFile(store, course)),
+    name: trimmed,
+  })
+  return trimmed
+}
+
 export async function deleteCourse(store: Store, course: string): Promise<void> {
   if (course === '' || course === '.' || course.includes('..') || /[\\/]/.test(course)) {
     throw new EngineError(

@@ -1310,6 +1310,15 @@
   letter-spacing: -0.01em;
   line-height: 1.15;
 }
+.course-rename-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.course-rename-row .field {
+  flex: 1;
+  min-width: 0;
+}
 .course-delete-action {
   color: var(--problem);
 }

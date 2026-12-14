@@ -19,7 +19,10 @@ const add = async (name: string) =>
     to: 'slides',
   })
 const courseFile = async () =>
-  JSON.parse(await readFile(join(env.root, COURSE, 'course.json'), 'utf8')) as { goal: string }
+  JSON.parse(await readFile(join(env.root, COURSE, 'course.json'), 'utf8')) as {
+    name: string
+    goal: string
+  }
 
 beforeEach(async () => {
   top = (await env.reset()).top
@@ -60,6 +63,56 @@ describe('changing the goal of a course', () => {
       { type: 'failed', message: 'No course found in nowhere.', fix: 'Create the course first.' },
     ])
     expect((await courseFile()).goal).toBe('pass')
+  })
+})
+
+describe('renaming a course', () => {
+  it('updates course.json, keeps the folder id, and leaves the sent Anki deck unchanged', async () => {
+    const ankiBefore = JSON.parse(await readFile(join(env.root, COURSE, 'anki.json'), 'utf8')) as {
+      deck: string
+    }
+    expect(await env.run({ type: 'rename', course: COURSE, name: '  Startup Basics  ' })).toEqual([
+      { type: 'renamed', course: COURSE, name: 'Startup Basics' },
+    ])
+    expect((await courseFile()).name).toBe('Startup Basics')
+    expect((await env.run({ type: 'courses' }))[0]).toMatchObject({
+      courses: [
+        { id: COURSE, name: 'Startup Basics' },
+        { id: 'statistics', name: 'Statistics' },
+      ],
+    })
+
+    await add('02 Effectuation.pdf')
+    expect((await env.last({ type: 'build', course: COURSE })).type).toBe('built')
+    expect((await env.last({ type: 'send', course: COURSE })).type).toBe('sent')
+    const ankiAfter = JSON.parse(await readFile(join(env.root, COURSE, 'anki.json'), 'utf8')) as {
+      deck: string
+    }
+    expect(ankiAfter.deck).toBe(ankiBefore.deck)
+    expect(env.anki.notes.every((n) => n.deck.startsWith(`${ankiBefore.deck}::`))).toBe(true)
+  })
+
+  it('refuses a blank name, a missing course, and a rename during a build', async () => {
+    expect((await env.run({ type: 'rename', course: COURSE, name: '   ' }))[0]!.type).toBe('failed')
+    expect(await env.run({ type: 'rename', course: 'nowhere', name: 'Other' })).toEqual([
+      { type: 'failed', message: 'No course found in nowhere.', fix: 'Create the course first.' },
+    ])
+    expect((await courseFile()).name).toBe('Entrepreneurship')
+
+    await add('02 Effectuation.pdf')
+    const building = env.run(
+      { type: 'build', course: COURSE },
+      { model: offlineModel(20), decisions: offlineDecisions(20) },
+    )
+    expect(await env.run({ type: 'rename', course: COURSE, name: 'Blocked' })).toEqual([
+      {
+        type: 'failed',
+        message: 'Lectern is making the cards of this course.',
+        fix: 'Wait until they are made, then try again.',
+      },
+    ])
+    expect((await building).at(-1)!.type).toBe('built')
+    expect((await courseFile()).name).toBe('Entrepreneurship')
   })
 })
 

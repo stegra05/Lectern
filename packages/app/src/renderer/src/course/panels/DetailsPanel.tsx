@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { CourseView, Goal } from '../../../../shared/contract.ts'
 import { useStore } from '../../store.ts'
 import { euros, lectureColour, plural, two } from '../../lecture.ts'
@@ -35,6 +35,52 @@ export function DetailsPanel({ close }: { close: ReactNode }) {
   )
 }
 
+function CourseNameSection({ name, sent }: { name: string; sent: boolean }) {
+  const renameCourse = useStore((s) => s.renameCourse)
+  const [draft, setDraft] = useState(name)
+  const [busy, setBusy] = useState(false)
+  const trimmed = draft.trim()
+  const changed = trimmed !== '' && trimmed !== name
+
+  async function save() {
+    if (!changed || busy) return
+    setBusy(true)
+    await renameCourse(trimmed)
+    setBusy(false)
+  }
+
+  return (
+    <section className="panel-section">
+      <h2 className="panel-h2 panel-h2-large">Course name</h2>
+      <div className="course-rename-row">
+        <input
+          className="field"
+          aria-label="Course name"
+          value={draft}
+          disabled={busy}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') void save()
+            else if (e.key === 'Escape' && draft !== name) {
+              e.stopPropagation()
+              setDraft(name)
+            }
+          }}
+        />
+        <button
+          type="button"
+          className="btn"
+          disabled={!changed || busy}
+          onClick={() => void save()}
+        >
+          Save
+        </button>
+      </div>
+      {sent && <p className="panel-note">Its deck in Anki keeps its name.</p>}
+    </section>
+  )
+}
+
 function GoalSection() {
   const goal = useStore((s) => s.goal)
   const setGoal = useStore((s) => s.setGoal)
@@ -60,8 +106,10 @@ function GoalSection() {
 }
 
 function Decisions({ course }: { course: CourseView }) {
+  const sent = course.lectures.some((l) => l.sent > 0)
   return (
     <>
+      <CourseNameSection key={`${course.id}:${course.name}`} name={course.name} sent={sent} />
       <GoalSection />
       {course.decisions.length > 0 && (
         <section className="panel-section panel-section-rule">

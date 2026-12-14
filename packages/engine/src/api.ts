@@ -16,6 +16,7 @@ import {
   moveFile,
   readCourse,
   readLectureCards,
+  renameCourse,
   renderSlide,
   setGoal,
 } from './library.ts'
@@ -34,6 +35,7 @@ const WRITES: ReadonlySet<string> = new Set([
   'remove',
   'write',
   'goal',
+  'rename',
   'delete',
 ] satisfies Command['type'][])
 
@@ -115,6 +117,12 @@ function direct(ports: Ports): Engine {
           case 'goal':
             await setGoal(store, known.course, known.goal)
             return emit({ type: 'goal', course: known.course, goal: known.goal })
+          case 'rename':
+            return emit({
+              type: 'renamed',
+              course: known.course,
+              name: await renameCourse(store, known.course, known.name),
+            })
           case 'delete':
             await deleteCourse(store, known.course)
             return emit({ type: 'deleted', course: known.course })
