@@ -191,6 +191,9 @@ function CardRow({ card, lecture, course }: { card: Card; lecture: Lecture; cour
           className="cards-back"
           html={cloze ? clozeAnswer(f.Text ?? '') : answer(f.Back ?? '', f.Slots ?? '')}
         />
+        {card.exam?.fromSlides === false && (
+          <span className="chip cards-offslide">Not on slides</span>
+        )}
       </span>
       <button
         type="button"

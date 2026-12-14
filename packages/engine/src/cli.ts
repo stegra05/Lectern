@@ -36,6 +36,7 @@ try {
     store: nodeStore(dirname(path)),
     pdf: pdfjsReader,
     model: fake ? offlineModel() : openaiModel(values.model),
+    examModel: fake || values.model === 'gpt-6.1-terra' ? undefined : openaiModel('gpt-6.1-terra'),
     decisions: fake ? offlineDecisions() : openaiDecisions(),
     anki: fake ? memoryAnki() : ankiConnect(),
     templates: nodeTemplates(join(import.meta.dirname, '../anki')),

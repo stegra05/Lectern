@@ -301,6 +301,9 @@ describe('stored slots and ids', () => {
 
     const examCard: Card = { ...built(draft({})), exam: { papers: 2, fromSlides: true } }
     expect(withFields(examCard, { hasExams: true }).fields.Part).toBe('')
+
+    const offSlideExam: Card = { ...built(draft({})), exam: { papers: 2, fromSlides: false } }
+    expect(withFields(offSlideExam, { hasExams: true }).fields.Part).toBe('not on slides')
   })
 })
 

@@ -181,7 +181,7 @@ export function cardFields(card: Card, options: FieldOptions = {}): Record<strin
         ? `Lecture ${lecture.number}, slide ${slide}; past exams`
         : 'Past exams; the answer is not on the slides',
     Asked: exam ? `${exam.papers}x` : '',
-    Part: !exam && options.hasExams ? 'core' : '',
+    Part: exam ? (exam.fromSlides ? '' : 'not on slides') : options.hasExams ? 'core' : '',
     Extra: html(slots.extra),
     Excerpt: escapeHtml(card.excerpt),
     Slide: exam?.fromSlides === false ? '' : image,

@@ -110,8 +110,9 @@ card arrived tagged `::own`.
   only for lectures built later. In a model audit of the 34 off-slide exam cards in `v3tip-1`
   against the reference deck (2026-12-14, [#188](https://github.com/stegra05/Lectern/issues/188)),
   22 were accurate, 8 imprecise and 4 wrong; Steffen confirmed 10 of 10 spot-check verdicts on
-  2026-12-14 and decided to route off-slide answers to `gpt-6.1-terra` with a `"not on slides"`
-  label (implementation pending in #188).
+  2026-12-14. Standalone off-slide exam answers now route to `gpt-6.1-terra` with an explicit
+  `"not on slides"` label in Anki and the app (#188), though a live `gpt-6.1-terra` audit against
+  `reference.json` has not been run yet.
 - On Grundlagen Datenbanken (`6` past papers), filtering scenario-dependent exam tasks and
   unanswerable exam cards (`#342`) raised the stand-alone share of off-slide exam cards in an
   independent model audit from `11` of `28` (`39%`, `gdb-1`) to `8` of `8` (`100%`, `gdb-342-v2`,

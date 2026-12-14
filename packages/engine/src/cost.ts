@@ -26,6 +26,7 @@ const TOKENS = {
   familiesPerQuestion: 0.5,
   answerPrompt: 350,
   answerReply: 120,
+  offSlideShare: 0.3,
   factWorth: 225,
   reworkShare: 0.25,
   cardsPerFill: 1.9,
@@ -35,6 +36,7 @@ const TOKENS = {
 
 export interface Prices {
   model: { input: number; cachedInput: number; output: number; fast: number }
+  examModel?: { input: number; cachedInput: number; output: number; fast: number }
   decisions: { input: number }
 }
 
@@ -101,6 +103,8 @@ export function estimate(
   const depth = GOAL_PRESETS[goal]
   const questions = exams.papers * TOKENS.questionsPerPaper
   const families = questions * TOKENS.familiesPerQuestion
+  const lectureText =
+    lectures.reduce((sum, l) => sum + l.chars * TOKENS.perChar, 0) / Math.max(1, lectures.length)
   const lectureSource =
     lectures.reduce((sum, l) => sum + l.chars * TOKENS.perChar + l.images * TOKENS.perImage, 0) /
     Math.max(1, lectures.length)
@@ -115,7 +119,13 @@ export function estimate(
         families *
           (lectureSource * prices.model.cachedInput +
             TOKENS.answerPrompt * prices.model.input +
-            TOKENS.answerReply * prices.model.output)
+            TOKENS.answerReply * prices.model.output) +
+        (prices.examModel
+          ? families *
+            TOKENS.offSlideShare *
+            ((lectureText + TOKENS.answerPrompt) * prices.examModel.input +
+              TOKENS.answerReply * prices.examModel.output)
+          : 0)
   let cards = 0
   for (const lecture of lectures) {
     const text = lecture.chars * TOKENS.perChar

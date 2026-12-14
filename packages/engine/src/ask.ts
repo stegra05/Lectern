@@ -4,7 +4,7 @@ import PQueue from 'p-queue'
 import { z } from 'zod'
 import { decisionReservation, modelReservation } from './cost.ts'
 import { EngineError } from './errors.ts'
-import type { Answer, DecisionRequest, ModelRequest, Ports, Usage } from './ports.ts'
+import type { Answer, DecisionRequest, ModelPort, ModelRequest, Ports, Usage } from './ports.ts'
 
 export interface Meter {
   calls: number
@@ -39,7 +39,12 @@ export function createAsk(
   meter: Meter,
   capUsd: number,
   signal?: AbortSignal,
-): { model: AskModel; decide: Decide; stop: (error: unknown) => Promise<void> } {
+): {
+  model: AskModel
+  examModel: AskModel
+  decide: Decide
+  stop: (error: unknown) => Promise<void>
+} {
   const capped = (why: string) =>
     new EngineError(
       `The run was stopped at ${meter.costUsd.toFixed(2)} dollars, ${why} its cap of ${capUsd.toFixed(2)} dollars.`,
@@ -87,18 +92,15 @@ export function createAsk(
       throw error
     }
   }
-  return {
-    async stop(error) {
-      stopped ??= { error }
-      await queue.onIdle()
-    },
-    async model(request, schema, priority) {
+  const makeModel =
+    (port: ModelPort): AskModel =>
+    async (request, schema, priority) => {
       const jsonSchema = replySchema(schema)
-      const reservation = modelReservation(request, ports.model.price)
+      const reservation = modelReservation(request, port.price)
       for (let attempt = 0; attempt < 2; attempt++) {
         const reply = await limited(
           () =>
-            ports.model.complete({
+            port.complete({
               ...request,
               schema: jsonSchema,
               onUsage: (usage) => {
@@ -116,7 +118,14 @@ export function createAsk(
         'The model answered twice in a form Lectern cannot read.',
         'Run the build again.',
       )
+    }
+  return {
+    async stop(error) {
+      stopped ??= { error }
+      await queue.onIdle()
     },
+    model: makeModel(ports.model),
+    examModel: makeModel(ports.examModel ?? ports.model),
     async decide(request, priority) {
       if (request.questions.length === 0) return []
       const answers = await limited(

@@ -13,9 +13,11 @@
 
 When a course folder has `exams/` (in the app: "Past exams" in the course setup, the `add` command with `to: 'exams'`, or a file the `add` command sorted as a past exam), each new paper is read into its questions. Questions that
 ask for the same answer form a family, placed in a lecture and a concept. One call per family
-determines whether the question stands alone without the original paper (`standalone`), writes the
-answer as a fact, and says whether the slides hold it; if not, the model answers from what it knows
-and the card's source says so. Scenario tasks that depend on an unseen diagram, schema, query or
+(`model`) determines whether the question stands alone without the original paper (`standalone`),
+writes the answer as a fact, and says whether the slides hold it; when `standalone` is true and
+the slides do not hold it (`fromSlides: false`), live runs re-answer from what the stronger
+`examModel` (`gpt-6.1-terra`) knows, the card's `Source` and `Part` (`not on slides`) say so in
+Anki alongside a `"Not on slides"` chip in the app, and its `Slide` image stays empty. Scenario tasks that depend on an unseen diagram, schema, query or
 multiple-choice list (`standalone: false`) are skipped and recorded in `decisions.json`, and
 accepted exam cards also pass a question-only Decisions predicate (`ask.needsExamContext` at
 `EXAM_CONTEXT_THRESHOLD`) plus missing-info / unseen-option checks in `saysNothing`. Exam facts
@@ -74,9 +76,10 @@ sound. The 81 exam cards answered from the slides were not read. This is open as
   accurate, 8 imprecise, 4 wrong (`11.8%` wrong, such as inverting Suarez & Lanzolla "Market leads",
   naming barriers to entry instead of threat of substitution, and conflating Alice Fraser's regret
   with loss orientation). Steffen completed the 10-card spot-check on 2026-12-14 and confirmed
-  `10` of `10` verdicts (`4 wrong`, `4 imprecise`, `2 accurate`), and decided on 2026-12-14 to route
-  off-slide answers to `gpt-6.1-terra` with a `"not on slides"` label (implementation tracked in
-  [#188](https://github.com/stegra05/Lectern/issues/188)).
+  `10` of `10` verdicts (`4 wrong`, `4 imprecise`, `2 accurate`). Standalone off-slide exam answers
+  now route to `gpt-6.1-terra` (`examModel` port) and render `"not on slides"` in Anki (`Part`) and
+  in the app ([#188](https://github.com/stegra05/Lectern/issues/188)); accuracy of `gpt-6.1-terra`
+  off-slide answers has not yet been re-audited against `reference.json`.
 - Run on two courses. On Grundlagen Datenbanken, before `#342`, `11` of `28` (`39%`) off-slide
   exam cards stood alone (`gdb-1`). With `standalone` filtering, card-writer prompt rules,
   unanswerable/MCQ-option checks, and `ask.needsExamContext` (`gdb-342-v2`, `$1.40` for `1,577`

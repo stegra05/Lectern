@@ -1198,6 +1198,11 @@
   user-select: text;
   cursor: text;
 }
+.cards-offslide {
+  align-self: flex-start;
+  margin-top: 3px;
+  color: var(--label-2);
+}
 .cards-front {
   font-weight: 600;
   line-height: 1.33;
