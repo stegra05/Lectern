@@ -55,6 +55,11 @@ right sidebar. His call: "Side panel then."
   ([#364](https://github.com/stegra05/Lectern/issues/364)) so v3.0 keeps one slide thumbnail in
   the side panel; credit `@leonhardmuehlmeyer` if carried later.
 
+## Packaging, signing and v2 migration
+
+- **v2 to v3 transition ([#185](https://github.com/stegra05/Lectern/issues/185)):** Tauri v2 verifies minisign updater signatures (`TAURI_SIGNING_PRIVATE_KEY`) against `releases/latest/download/latest.json`, so v2 cannot auto-update directly to the Electron `.dmg`. At the `v3.0` cutover on `main`, ship one final `v2.19.0` notice release on `main` pointing v2 users to the v3 download, keep `stegra05/homebrew-tap` pointed at `Lectern-macOS.dmg` via `.github/workflows/update-tap.yml` (skipping prereleases), and deploy `website/` from `main` via `.github/workflows/pages.yml`.
+- **Code signing ([#191](https://github.com/stegra05/Lectern/issues/191)):** Sign and notarise the macOS dmg in `.github/workflows/release.yml` using Apple Developer ID secrets (`CSC_LINK`, `CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`) with Hardened Runtime and `packages/app/resources/entitlements.mac.plist` (falling back to an ad-hoc build when `CSC_LINK` is unset). Accept the Windows SmartScreen warning for `v3.0` rather than buying an EV/OV Windows code-signing certificate now.
+
 ## Open
 
 - Apply the personality references and polish, and judge the statistics content:

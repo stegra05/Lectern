@@ -30,8 +30,10 @@ git tag v3.0.0-alpha.1 && git push origin v3.0.0-alpha.1
 
 v2 releases are `v2.x` tags on `main`. A tag runs the workflows of the commit it points at, so a
 `v3.` tag on a `v3` commit runs only this one, and the draft is marked a prerelease so v2 stays
-the latest download. The installers are not signed: macOS and Windows warn before the first
-open.
+the latest download. When the Apple Developer secrets (`CSC_LINK`, `CSC_KEY_PASSWORD`,
+`APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`) are configured in repository secrets,
+CI signs and notarises the macOS installer (`Lectern-macOS.dmg`); otherwise it falls back to an
+ad-hoc macOS build. Windows installers are unsigned for now.
 
 ## Issues and the board
 
