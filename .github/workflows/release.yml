@@ -41,6 +41,7 @@ jobs:
         run: |
           extra=()
           if [ -z "${CSC_LINK:-}" ]; then
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
             export CSC_IDENTITY_AUTO_DISCOVERY=false
             if [ "$(uname -s)" = "Darwin" ]; then
               extra+=(-c.mac.identity=-)
