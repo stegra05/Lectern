@@ -165,7 +165,11 @@ function backHtml({ role, answers }: Slots): string {
   }
 }
 
-export function cardFields(card: Card): Record<string, string> {
+export interface FieldOptions {
+  hasExams?: boolean
+}
+
+export function cardFields(card: Card, options: FieldOptions = {}): Record<string, string> {
   const { slots, lecture, slide, exam } = card
   const image = `<img src="l${two(lecture.number)}-s${two(slide)}.png">`
   const provenance = {
@@ -177,7 +181,7 @@ export function cardFields(card: Card): Record<string, string> {
         ? `Lecture ${lecture.number}, slide ${slide}; past exams`
         : 'Past exams; the answer is not on the slides',
     Asked: exam ? `${exam.papers}x` : '',
-    Part: '',
+    Part: !exam && options.hasExams ? 'core' : '',
     Extra: html(slots.extra),
     Excerpt: escapeHtml(card.excerpt),
     Slide: exam?.fromSlides === false ? '' : image,
@@ -203,7 +207,10 @@ export function cardFields(card: Card): Record<string, string> {
   }
 }
 
-export const withFields = (card: Card): ShownCard => ({ ...card, fields: cardFields(card) })
+export const withFields = (card: Card, options?: FieldOptions): ShownCard => ({
+  ...card,
+  fields: cardFields(card, options),
+})
 
 export function questionAndAnswer(card: Card): { question: string; answer: string } {
   const f = cardFields(card)

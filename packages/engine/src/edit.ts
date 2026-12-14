@@ -14,6 +14,7 @@ import {
 } from './cards/slots.ts'
 import { validateDraft } from './cards/validate.ts'
 import {
+  courseHasExams,
   paths,
   readCards,
   readJson,
@@ -135,7 +136,8 @@ export async function edit(
   await updateSent(ports, command.course, card)
   cards[at] = card
   await writeCards(ports.store, command.course, command.lecture, cards)
-  emit({ type: 'edited', card: withFields(card) })
+  const hasExams = await courseHasExams(ports.store, command.course)
+  emit({ type: 'edited', card: withFields(card, { hasExams }) })
 }
 
 export async function remove(
@@ -182,5 +184,6 @@ export async function write(
   )
   if (Array.isArray(card)) return emit({ type: 'refused', problems: card })
   await writeCards(ports.store, command.course, command.lecture, [...cards, card])
-  emit({ type: 'written', card: withFields(card) })
+  const hasExams = await courseHasExams(ports.store, command.course)
+  emit({ type: 'written', card: withFields(card, { hasExams }) })
 }

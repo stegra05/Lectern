@@ -6,6 +6,7 @@ import { build, estimateCourse } from './build.ts'
 import { withFields } from './cards/model.ts'
 import { CommandSchema, type Command, type Emit } from './commands.ts'
 import { send, sentCards } from './deliver.ts'
+import { courseHasExams } from './course.ts'
 import { edit, remove, slots, write } from './edit.ts'
 import { EngineError, fileFailure, ProviderError } from './errors.ts'
 import {
@@ -96,12 +97,15 @@ function direct(ports: Ports): Engine {
           case 'course':
             return emit({ type: 'course', course: await readCourse(ports, known.course) })
           case 'cards': {
-            const cards = await readLectureCards(store, known.course, known.lecture)
-            const inAnki = await sentCards(store, known.course)
+            const [cards, inAnki, hasExams] = await Promise.all([
+              readLectureCards(store, known.course, known.lecture),
+              sentCards(store, known.course),
+              courseHasExams(store, known.course),
+            ])
             return emit({
               type: 'cards',
               lecture: known.lecture,
-              cards: cards.map(withFields),
+              cards: cards.map((card) => withFields(card, { hasExams })),
               sent: cards.map((c) => c.id).filter((id) => inAnki.has(id)),
             })
           }

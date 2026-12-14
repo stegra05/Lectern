@@ -135,7 +135,7 @@ export function pipeline() {
   const text = (path: string) => readFile(join(root, 'course', path), 'utf8')
   const json = async <T = unknown>(path: string) => JSON.parse(await text(path)) as T
   const cards = async (lecture: string) =>
-    (await readCards(nodeStore(root), 'course', Number(lecture))).map(withFields)
+    (await readCards(nodeStore(root), 'course', Number(lecture))).map((c) => withFields(c))
 
   return {
     get root() {

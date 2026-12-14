@@ -62,6 +62,7 @@
 .lc-sheet > *:not(.lc-head) { grid-column: 1 / -1; min-width: 0; }
 .lc-lec { grid-column: 1; grid-row: 1 / span 2; align-self: center; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: var(--group); font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; color: var(--label); }
 .lc-topic { grid-column: 2; grid-row: 1; align-self: end; font-size: 15px; line-height: 20px; font-weight: 600; color: var(--label); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lc:not(:has(.lc-tab)) .lc-topic { grid-row: 1 / span 2; align-self: center; }
 .lc-tab { grid-column: 2; grid-row: 2; justify-self: start; align-self: start; display: inline-block; margin-top: 1px; font-size: 13px; line-height: 18px; color: var(--label-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .lc-tab::first-letter { text-transform: uppercase; }
 .lc-tab.is-asked { margin-top: 2px; padding: 0 8px; border-radius: 999px; background: var(--fill); color: var(--label); font-weight: 600; font-variant-numeric: tabular-nums; }

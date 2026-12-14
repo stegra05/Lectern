@@ -8,6 +8,7 @@ import {
   toCard,
   withFields,
   words,
+  type Card,
   type Placement,
 } from '../src/cards/model.ts'
 import type { Draft } from '../src/cards/roles.ts'
@@ -291,6 +292,15 @@ describe('stored slots and ids', () => {
     )
     expect(after.fields.Front).not.toBe(before.fields.Front)
     expect(after.id).toBe(before.id)
+  })
+
+  it('sets Part to core on non-exam cards only when the course has past exams', () => {
+    const coreCard = built(draft({}))
+    expect(coreCard.fields.Part).toBe('')
+    expect(withFields(coreCard, { hasExams: true }).fields.Part).toBe('core')
+
+    const examCard: Card = { ...built(draft({})), exam: { papers: 2, fromSlides: true } }
+    expect(withFields(examCard, { hasExams: true }).fields.Part).toBe('')
   })
 })
 

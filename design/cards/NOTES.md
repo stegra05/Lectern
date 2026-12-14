@@ -36,7 +36,7 @@ grey canvas instead of the design's own ground. The design sets the ground on
 1. **Role as a class.** `role-{{Role}}` picks the cue text (CSS `content`) and the geometry of
    the answer space.
 2. **Conditionals.** `{{#Slots}}` labels, `{{#Code}}` listing, `{{#Diagram}}` figure,
-   `{{#Asked}}` lit tab or `core`, `{{#Slide}}` print or plain source line.
+   `{{#Asked}}` lit tab or `{{#Part}}` tab (`core` when past exams exist), `{{#Slide}}` print or plain source line.
 3. **Progressive enhancement with `:has()`.** The baseline back is one solid slot holding
    whatever Back contains. When Back is a list, `:has(> ul)` turns each item into its own slot
    under its label. A sentence where a list was expected still renders as one clean slot under
@@ -65,7 +65,3 @@ To be checked in real clients: [#134](https://github.com/stegra05/lectern/issues
   from a CDN.
 - **`html.mobile`** is applied by the gallery at 360 px; the design does not depend on it (it
   uses a width media query).
-
-## Open
-
-- The `core` label: [#129](https://github.com/stegra05/lectern/issues/129).

@@ -3,7 +3,7 @@
 import type { Emit } from './commands.ts'
 import { cardFields, slug, two, type Card } from './cards/model.ts'
 import { ROLE_SPECS } from './cards/roles.ts'
-import { paths, readCards, readJson, writeJson, type CourseFile } from './course.ts'
+import { courseHasExams, paths, readCards, readJson, writeJson, type CourseFile } from './course.ts'
 import { EngineError } from './errors.ts'
 import type { Ports, Store } from './ports.ts'
 
@@ -51,9 +51,9 @@ function freeDeck(decks: string[], course: string): string {
   return deck
 }
 
-function fieldsForAnki(course: string, card: Card): Record<string, string> {
+function fieldsForAnki(course: string, card: Card, hasExams = false): Record<string, string> {
   return Object.fromEntries(
-    Object.entries(cardFields(card)).map(([name, value]) => [
+    Object.entries(cardFields(card, { hasExams })).map(([name, value]) => [
       name,
       value.replace(/(<img src=")(l\d+-s\d+\.png">)/g, `$1lectern-${tagged(course)}-$2`),
     ]),
@@ -74,9 +74,10 @@ export async function updateSent({ store, anki }: Ports, course: string, card: C
   const delivery = await readDelivery(store, course)
   const note = delivery.notes[card.id]
   if (note === undefined) return
-  if ((await anki.existingNotes([note])).length > 0)
-    await anki.updateNote(note, fieldsForAnki(course, card))
-  else {
+  if ((await anki.existingNotes([note])).length > 0) {
+    const hasExams = await courseHasExams(store, course)
+    await anki.updateNote(note, fieldsForAnki(course, card, hasExams))
+  } else {
     delete delivery.notes[card.id]
     await writeJson(store, paths.anki(course), delivery)
   }
@@ -153,6 +154,7 @@ export async function send(
     for (const { card } of gone) delete delivery.notes[card.id]
     return gone
   }
+  const hasExams = await courseHasExams(store, course)
   const add = async (items: Item[], onAdded?: (item: Item) => void): Promise<void> => {
     let missing = items
     for (let attempt = 1; missing.length > 0 && attempt <= ATTEMPTS; attempt++) {
@@ -170,7 +172,7 @@ export async function send(
             note = await anki.addNote({
               deck,
               noteType: NOTE_TYPE_NAMES[ROLE_SPECS[card.slots.role].note],
-              fields: fieldsForAnki(course, card),
+              fields: fieldsForAnki(course, card, hasExams),
               tags: tags(course, lecture, card),
             })
           } catch (error) {

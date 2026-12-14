@@ -156,7 +156,7 @@ def samples():
         Slots="<span>Customer segments</span><span>Value propositions</span><span></span><span></span>",
         Back="<ul><li><mark>Channels</mark></li><li><mark>Customer relationships</mark></li></ul>",
         Role="chain", Lecture="04", Topic="Business model", Source="Lecture 4, slide 9",
-        Key="BMC fill order",
+        Part="core", Key="BMC fill order",
         Excerpt="Fill order: segments, value propositions, channels, relationships, revenue, then the left side.",
         Slide=s["l04-s09"])
     card5 = dict(
@@ -294,7 +294,7 @@ def render_all(col, qa, cz, items):
         a = strip_style(card.answer())
         f = it["f"]
         role = f["Role"]
-        weight = f"asked {f['Asked']}×, {f['Part']}" if f.get("Asked") else "core"
+        weight = f"asked {f['Asked']}×, {f['Part']}" if f.get("Asked") else (f.get("Part") or "none")
         out.append(dict(id=it["id"], ord=card.ord + 1, kind=it["kind"], role=role,
                         model="Lectern Cloze" if it["model"] == "cloze" else "Lectern Q&A",
                         weight=weight, note=it.get("note", ""), front=q, back=a))
