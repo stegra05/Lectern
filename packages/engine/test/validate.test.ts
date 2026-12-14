@@ -467,6 +467,27 @@ describe('cloze, code, tooLong, saysNothing and leansOnSlides', () => {
         {
           role: 'contrast',
           slide: 25,
+          front:
+            'Tight versus loose appropriability regimes: how does the strength of legal protection differ?',
+          labels: ['Tight regime', 'Loose regime'],
+          answers: ['strong legal protection', 'weak legal protection'],
+        },
+        [],
+      ],
+      [
+        {
+          role: 'contrast',
+          slide: 25,
+          front: 'How does debt differ from equity?',
+          labels: ['Debt', 'Equity'],
+          answers: ['fixed interest repayment', 'ownership share'],
+        },
+        ['name the dimension both sides differ on, not just that they differ'],
+      ],
+      [
+        {
+          role: 'contrast',
+          slide: 25,
           front: 'How do debt and venture capital differ in collateral requirements?',
           labels: ['Debt', 'Venture capital'],
           answers: ['often requires collateral', 'requires no collateral'],

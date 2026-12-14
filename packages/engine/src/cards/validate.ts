@@ -136,7 +136,7 @@ const UNSEEN_OPTIONS =
   /\b(?:options?|antwort(?:en|möglichkeiten)?)\s+[A-E]\s*(?:[-,\u2013]|to|bis|und|and|&)\s*[A-E]\b/i
 
 const GENERIC_CONTRAST =
-  /^(?:how\s+do(?:es)?\s+.+?\s+differ|what\s+(?:is|are)\s+the\s+(?:main\s+)?differences?\s+between\s+.+|wie\s+unterscheiden\s+sich\s+.+|was\s+(?:ist|sind)\s+(?:der|die)\s+unterschiede?\s+zwischen\s+.+)\??$/i
+  /^(?:how\s+do(?:es)?\s+(?:(?:they|both|the\s+two\b.*|.+?\b(?:and|vs\.?|versus|or)\b.+?)\s+differ|.+?\s+differ\s+from\s+.+?)|what\s+(?:is|are)\s+the\s+(?:main\s+)?differences?\s+between\s+.+|wie\s+unterscheiden\s+sich\s+.+|was\s+(?:ist|sind)\s+(?:der|die)\s+unterschiede?\s+zwischen\s+.+)\??$/i
 
 const CONTRAST_DIMENSION =
   /\b(?:in|on|regarding|with respect to|in terms of|by|for|bei|hinsichtlich|bezüglich|im hinblick auf)\b/i
