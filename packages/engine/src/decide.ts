@@ -66,7 +66,7 @@ export const ask = {
   needsExamContext: (): Question => ({
     type: 'predicate',
     statement:
-      'Reading only the question above without an exam paper, the question cannot be answered unambiguously because it either omits a specific query, view, table, schema, diagram, formula, exam example, or comparison baseline needed to solve it, OR asks which item is NOT part of something without showing the choices (for example: which database was NOT built at X). Standard conceptual questions, definitions, comparisons, and named lists of items are NOT affected.',
+      'Reading only the question above without an exam paper, the question cannot be answered unambiguously because it either omits a specific query, view, table, schema, diagram, formula, exam scenario, or comparison baseline needed to solve it, OR asks which item is NOT part of something without showing the choices (for example: which database was NOT built at X). Questions about a named course example, company, author, or speaker, or standard conceptual questions, definitions, general comparisons across groups, and named lists of items are NOT affected.',
   }),
 }
 

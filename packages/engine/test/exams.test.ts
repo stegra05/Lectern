@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import type { Decision, Lecture } from '../src/api.ts'
 import type { ModelRequest } from '../src/ports.ts'
+import { ask } from '../src/decide.ts'
+import { answerPrompt } from '../src/exams.ts'
 import { decisions, EXAM, script, SLIDES } from './fixtures.ts'
 import { onlyLecture2Costs, pipeline } from './harness.ts'
 import { addSlides, makePdf } from './helpers.ts'
@@ -287,5 +289,27 @@ describe('stopped builds and factless lectures', () => {
         'this exam card depends on an unseen scenario, query, or options list from the paper',
       ],
     })
+  })
+
+  it('keeps course examples, included MCQ options, and general comparisons standalone', () => {
+    const prompt = answerPrompt({
+      question:
+        'According to Jason Huang, what is the role of a manager? A) Allocate resources B) Spot opportunities',
+      papers: 1,
+      lecture: 7,
+      concept: 'manager roles',
+    })
+    expect(prompt).toContain('case, company, or person taught in the lecture slides')
+    expect(prompt).toContain('multiple-choice question whose options are included in the question')
+    expect(prompt).toContain('ONLY when the question depends on missing')
+
+    const predicate = ask.needsExamContext()
+    expect(predicate.type).toBe('predicate')
+    if (predicate.type === 'predicate') {
+      expect(predicate.statement).toContain(
+        'Questions about a named course example, company, author, or speaker',
+      )
+      expect(predicate.statement).toContain('general comparisons across groups')
+    }
   })
 })

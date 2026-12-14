@@ -101,11 +101,22 @@ by Claude Haiku:
   earlier builds, 71 are held by all three, 55 by one or two, 95 by none. With this spread a
   change shows from about 9 points with three builds a side and from 6 with five. The earlier
   builds took 876 to 937 calls and 265,000 to 276,000 tokens written. The run folders are
-  `bench/runs/entrepreneurship-v3tip-2026-11-17-run1` to `run3` under `eval-results`. Judged on
-  the test rubric (2026-12-14, `entrepreneurship-v3tip-2026-11-17-test-run1` to `run3`): 46.7%
-  (89 of 218 points), 44.4% (82 of 218) and 44.2% (85 of 218), mean 45.1%, sd 1.39 (`believable`
-  bar 3.9, 2.8 and 2.3 points for one, two and three builds; `bench.ts gate` floors `sd` at
-  2.6 points).
+  `bench/runs/entrepreneurship-v3tip-2026-11-17-run1` to `run3` under `eval-results` (historical
+  Claude Haiku cache in `eval-results/bench/entrepreneurship/`, `18,023` entries). Judged on the
+  test rubric (2026-12-14, `entrepreneurship-v3tip-2026-11-17-test-run1` to `run3`): an initial
+  `flash_lite` pass hit 46.7%, 44.4%, and 44.2% (mean 45.1%, sd 1.39) with a collapsed batch on
+  `test-run2/02.json`; after restoring the pre-Dec-14 Haiku cache and re-judging cleanly with
+  Gemini `flash`, they score **46.3%** (88 of 218 points), **43.3%** (81 of 218), and **45.8%**
+  (87 of 218), mean **45.1%**, sd **1.58** (`believable` bar 3.9, 2.8 and 2.3 points for one,
+  two and three builds; `bench.ts gate` floors `sd` at 2.6 points).
+- **The pure-Flash dev baseline (apples-to-apples calibration).** On identical `v3tip-run1` cards,
+  Gemini `flash` judges scored **45.6%** (87 of 221 points) vs Claude Haiku's **53.8%** (104 of
+  221, `-8.2` points stricter; `83` points `same` in both, `21` Haiku-only, `4` Flash-only).
+  To avoid mixing judge calibration shifts into `bench.ts gate`, `eval-results/bench/entrepreneurship-flash/`
+  holds the pure Gemini `flash` dev baseline (`entrepreneurship-v3tip-flash-run1` to `run3`):
+  **45.6%** (87 of 221), **37.3%** (73 of 221), and **44.8%** (85 of 221), mean **42.6%**, sd
+  **4.59**. Future `flash`-judged test confirmations will also run apples-to-apples in
+  `entrepreneurship-flash/`.
 - **The gate on the merges of 2026-11-16.** v3 before them against v3 after them: 50.5 to
   51.0, a difference of +0.5 where 9.5 is believable. Every guard holds: cards 666 to 667,
   words an answer 10.2 to 10.1, calls 911 to 902, tokens written 270,753 to 270,301. The
