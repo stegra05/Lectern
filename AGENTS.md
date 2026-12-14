@@ -1,59 +1,27 @@
 # Lectern v3
 
-A course of lecture PDFs in, a trustworthy Anki deck out, made by cheap models. This is the
-long-lived `v3` branch; `main` still holds the shipping v2 app and merges with v3 at v3.0.
+Course of lecture PDFs in, trustworthy Anki deck out, made by cheap models (`v3` branch; `main` holds shipping v2 until v3.0).
 
-## Layout
-
-| Path | What |
-|---|---|
-| `packages/engine` | headless TypeScript engine: reads a course folder, makes and checks cards, sends to Anki. Its one boundary is `src/api.ts` |
-| `packages/app` | Electron shell; talks to the engine only through that boundary (`src/shared/contract.ts`) |
-| `docs/` | decisions as RFDs (`rfd/`), architecture from the code, status |
-| `design/` | design kit (`KIT.md`, binding), card field contract and gallery (`cards/`), icon, mood board |
-
-Read before changing behaviour: `docs/status.md` and RFD 1 (`docs/rfd/0001-the-product.md`),
-then the RFDs on what you touch (index: `docs/README.md`), `docs/architecture.md` for how the
-code works and `design/KIT.md` for interface work. A change that alters a decision updates its
-RFD, and a change that alters what `docs/status.md` says updates it, in the same PR. Anything
-still to do is an issue, never a note in a doc.
-
-What comes next is on the roadmap board. The `roadmap` skill in `.claude/skills/` says how to read and change it, and its `board.sh` does
-the work. Start only issues from the Agent queue view (`board.sh view "Agent queue"`) and set
-them to In progress; a Decision, a Verify or anything labelled `costs money` waits for Steffen's
-yes. A PR names its issue with "Closes #N", which moves it to In review, and to Done on merge.
+## Layout & Docs
+- `packages/engine`: headless TypeScript engine (`src/api.ts` is the sole boundary).
+- `packages/app`: Electron shell talking to the engine via `src/shared/contract.ts`.
+- `docs/`: RFDs (`rfd/`), `status.md`, `architecture.md`, `README.md` (index). Update relevant RFDs and `docs/status.md` in the same PR when behavior or decisions change; track remaining work as GitHub issues, not doc notes.
+- `design/`: design kit (`KIT.md`, binding), card field contract/gallery (`cards/`), icon, mood board.
+- Roadmap board: `.agents/skills/roadmap/SKILL.md` + `board.sh`. Start issues only from `Agent queue` (`board.sh view "Agent queue"`), set to `In progress`, and wait for Steffen's yes on `Decision`, `Verify`, or `costs money`. PRs reference `Closes #N`.
 
 ## Commands
-
 ```sh
 pnpm install
 pnpm check                                   # lint, format check, typecheck, unit tests
-pnpm test:e2e                                # app end to end on the offline models
-LECTERN_FAKE=1 pnpm --filter @lectern/app start   # the app, offline models, Anki in memory
+pnpm test:e2e                                # app e2e on offline models
+LECTERN_FAKE=1 pnpm --filter @lectern/app start
 pnpm --filter @lectern/engine cli estimate <course folder>
-LECTERN_FAKE=1 pnpm --filter @lectern/engine cli build <course folder>   # also send: offline, Anki in memory
+LECTERN_FAKE=1 pnpm --filter @lectern/engine cli build <course folder>
 ```
 
-`pnpm check` must pass before a commit is pushed. CI runs the same plus the e2e test.
-
-## Working rules
-
-- One concern per pull request, under 1,000 changed lines (whole-file deletions and renames
-  aside). Larger work is a stack of PRs on `v3`; the `gh-stack` skill in `.claude/skills/` has the
-  commands, the non-interactive flags and recovery steps.
-- Commit messages: `type(scope): what changed`, types `feat fix docs build ci chore test refactor`,
-  scopes `engine app design`.
-- Agents may push branches, open pull requests and merge them into `v3` once CI is green, every
-  "Done when" line has evidence in the PR body and the diff was read by a session that did not
-  write it. `main`, releases and spending money need Steffen's yes in his words.
-- Paid model runs only through the engine (`cli build`), on OpenAI, each preceded by its
-  estimate. Keys live in the macOS keychain (service `Lectern`, account `openai_api_key`; the
-  service alone finds another provider's key); pass them by environment variable, never write
-  them to a file.
-- Tests run on the offline models (`LECTERN_FAKE=1`, the engine's fakes). Nothing in a test
-  reaches a real model, a real Anki or the student's courses.
-- A change that claims better cards is measured, not argued: the `exam-bench` skill in
-  `.claude/skills/` has the procedure, and its gate gives the verdict (RFD 14).
-- Simplest code that meets the current need; no backward compatibility, no speculative
-  options. Established libraries over hand-rolled code.
-- Prose and interface copy: plain words, no em-dashes.
+## Working Rules
+- One concern per PR, under 1,000 changed lines (use `.agents/skills/gh-stack/SKILL.md` for larger stacks on `v3`).
+- Commits: `type(scope): what changed` (`feat fix docs build ci chore test refactor`; scopes `engine app design`).
+- Autonomy: agents may push branches, open PRs, and merge into `v3` once CI passes, every "Done when" has PR-body evidence, and the diff was reviewed by a separate session. `main`, releases, and spending money require Steffen's explicit go.
+- Keys & testing: paid runs only via `cli build` on OpenAI after giving an estimate; keys live in macOS keychain (`Lectern` / `openai_api_key`) passed via env var, never files. Tests use `LECTERN_FAKE=1` offline fakes only.
+- Card quality claims require measured evidence via `.agents/skills/exam-bench/SKILL.md` (RFD 14).
