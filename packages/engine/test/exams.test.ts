@@ -1,11 +1,13 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { Decision, Lecture } from '../src/api.ts'
+import { scriptedModel } from '../src/adapters/fake.ts'
+import type { Decision, Event, Lecture } from '../src/api.ts'
 import type { ModelRequest } from '../src/ports.ts'
 import { ask } from '../src/decide.ts'
+import { estimate } from '../src/cost.ts'
 import { answerPrompt } from '../src/exams.ts'
-import { decisions, EXAM, script, SLIDES } from './fixtures.ts'
+import { decisions, EXAM, EXAM_GAP, script, SLIDES } from './fixtures.ts'
 import { onlyLecture2Costs, pipeline } from './harness.ts'
 import { addSlides, makePdf } from './helpers.ts'
 
@@ -42,11 +44,12 @@ describe('past exams', () => {
     })
     const all = await cards('01')
     const exam = all.filter((c) => c.fields.Asked === '1x')
-    expect(exam.map((c) => [c.fields.Front, c.fields.Source])).toEqual([
-      ['Knight (1921): how is risk defined?', 'Lecture 1, slide 2; past exams'],
+    expect(exam.map((c) => [c.fields.Front, c.fields.Source, c.fields.Part])).toEqual([
+      ['Knight (1921): how is risk defined?', 'Lecture 1, slide 2; past exams', ''],
       [
         'Kickstarter: when does a project get its money?',
         'Past exams; the answer is not on the slides',
+        'not on slides',
       ],
     ])
     expect(exam[1]!.fields.Slide).toBe('')
@@ -311,5 +314,132 @@ describe('stopped builds and factless lectures', () => {
       )
       expect(predicate.statement).toContain('general comparisons across groups')
     }
+  })
+
+  it('routes standalone off-slide exam questions to examModel and increases estimate', async () => {
+    const upgradedAnswer =
+      'Kickstarter releases pledged funds only when the campaign reaches its goal.'
+    const terra = scriptedModel(() => ({
+      standalone: true,
+      answer: upgradedAnswer,
+      items: 0,
+      slide: 0,
+      fromSlides: true,
+    }))
+    Object.assign(terra, { price: { input: 1, cachedInput: 0.05, output: 5, fast: 2 } })
+
+    await courseOf('01 Risk.pdf')
+    await mkdir(join(h.root, 'course', 'exams'), { recursive: true })
+    await writeFile(
+      join(h.root, 'course', 'exams', 'Winter 2025-26.pdf'),
+      await makePdf([
+        [
+          'Exam',
+          '1) What is risk according to Knight (1921)?',
+          '2) When does Kickstarter release the money?',
+          '3) Unseen scenario Q3',
+        ],
+      ]),
+    )
+    const events = await run(
+      { type: 'build', course: 'course', goal: 'pass' },
+      {
+        examModel: terra,
+        script: (req) => {
+          if (req.context.startsWith('Exam paper:')) {
+            return {
+              questions: [
+                { number: '1', text: 'What is risk according to Knight (1921)?' },
+                { number: '2', text: 'When does Kickstarter release the money?' },
+                { number: '3', text: 'Unseen scenario Q3' },
+              ],
+            }
+          }
+          if (req.prompt.includes('Sort the questions into families')) {
+            return {
+              families: [
+                {
+                  question: 'What is risk according to Knight (1921)?',
+                  members: ['Q1'],
+                  lecture: 1,
+                  concept: 'risk',
+                },
+                {
+                  question: 'When does Kickstarter release the money?',
+                  members: ['Q2'],
+                  lecture: 1,
+                  concept: 'Kickstarter',
+                },
+                { question: 'Unseen scenario Q3', members: ['Q3'], lecture: 1, concept: 'risk' },
+              ],
+            }
+          }
+          if (
+            req.prompt.startsWith('A question past exams') &&
+            req.prompt.includes('Unseen scenario Q3')
+          ) {
+            return { standalone: false, answer: '', items: 0, slide: 0, fromSlides: false }
+          }
+          if (
+            req.prompt.startsWith('A question past exams') &&
+            req.prompt.includes('Kickstarter')
+          ) {
+            return { standalone: true, answer: '', items: 0, slide: 0, fromSlides: false }
+          }
+          if (req.task === 'fill' && req.prompt.includes(`Fact to test: ${upgradedAnswer}`)) {
+            return {
+              cards: [
+                {
+                  card: '1',
+                  cardType: 'definition',
+                  question: 'Kickstarter: when does a campaign receive funds?',
+                  answer: 'Only when ==it reaches its funding goal==.',
+                  extra: '',
+                },
+              ],
+            }
+          }
+          return script(req)
+        },
+      },
+    )
+    expect(terra.requests).toHaveLength(1)
+    expect(terra.requests[0]!.prompt).toContain('When does Kickstarter release the money?')
+    expect(terra.requests[0]!.prompt).toContain('The slides above did not answer this question.')
+    expect(terra.requests[0]!.images).toEqual([])
+    expect(terra.requests[0]!.context).not.toContain('(see the picture of this slide)')
+
+    const kickstarter = (await json<Lecture>('lectures/01/lecture.json')).topics
+      .flatMap((t) => t.concepts)
+      .find((c) => c.name === 'Kickstarter')!
+    expect(kickstarter.facts[0]!.text).toBe(upgradedAnswer)
+    expect(kickstarter.facts[0]!.exam).toEqual({
+      question: 'When does Kickstarter release the money?',
+      papers: 1,
+      fromSlides: false,
+    })
+    const card = (await cards('01')).find((c) => c.concept.name === 'Kickstarter')!
+    expect(card.fields.Front).toBe('Kickstarter: when does a campaign receive funds?')
+    expect(card.fields.Part).toBe('not on slides')
+
+    const baseEstimate = events.find(
+      (e): e is Extract<Event, { type: 'estimate' }> => e.type === 'estimate',
+    )!
+    const lunaPrice = { input: 0.1, cachedInput: 0.01, output: 0.5, fast: 2 }
+    const withoutExamModel = estimate(
+      [{ chars: 1000, slides: 5, images: 0 }],
+      'pass',
+      { model: lunaPrice, decisions: { input: 0.1 } },
+      { papers: 1, chars: 500 },
+    )
+    const withExamModel = estimate(
+      [{ chars: 1000, slides: 5, images: 0 }],
+      'pass',
+      { model: lunaPrice, examModel: terra.price, decisions: { input: 0.1 } },
+      { papers: 1, chars: 500 },
+    )
+    expect(withExamModel.costUsd).toBeGreaterThan(withoutExamModel.costUsd)
+    expect(baseEstimate.costUsd).toBeGreaterThan(0)
+    expect(EXAM_GAP).not.toBe(upgradedAnswer)
   })
 })

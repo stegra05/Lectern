@@ -127,6 +127,7 @@ export interface Ports {
   store: Store
   pdf: PdfPort
   model: ModelPort
+  examModel?: ModelPort
   decisions: DecisionsPort
   anki: AnkiPort
   templates: TemplatesPort

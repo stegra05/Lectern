@@ -28,7 +28,7 @@ Sort field in both: `Key`. Field order is the order of the tables.
 | Topic | The lecture's name | Code | At most 32 characters: `Effectuation` |
 | Source | Where the card comes from, as a reader would cite it | Code | `Lecture 2, slide 14`. Also `Script, page 12` or `Exam WS24, question 3` |
 | Asked | How many past exam papers asked this question | Code, for past exam cards | `3x`, or empty |
-| Part | Secondary tab text beside or in place of Asked | Code | `core` on non-exam cards only when the course has past exams; empty on exam cards and examless courses |
+| Part | Secondary tab text beside or in place of Asked | Code | `not on slides` on off-slide exam cards (`exam.fromSlides === false`); `core` on non-exam cards only when the course has past exams; empty otherwise |
 | Extra | Context after the answer | Model | At most 40 words. Inline maths at most 30 TeX characters; anything longer is written as display maths `\[ \]` |
 | Excerpt | A short quote from the source slide | Code, from the slide text | At most 30 words, plain text. The design shows two lines until the slide is opened |
 | Slide | The rendered source slide | Code | `<img src="l02-s14.png">`, built from the card's lecture and slide. Anki receives the file as `lectern-<course>-l02-s14.png`, lowercase, in `collection.media` |
@@ -73,9 +73,10 @@ An unknown role renders as a single slot with the cue "Your answer".
 - **Code is its own field.** A separate field keeps the 20-word limit on Front checkable and keeps
   code out of prose reflow.
 - **Weight is two fields, Asked and Part.** The template renders `asked {{Asked}}×` (plus
-  `, {{Part}}` when set) and switches the highlight with `{{#Asked}}`, so the look never depends on
-  a string the model or a translation could change. When `Asked` is empty, it renders `{{Part}}`
-  only when set (`core` when the course has past exams, empty on examless courses).
+  `, {{Part}}` when set: `asked 2×, not on slides` on off-slide exam cards) and switches the
+  highlight with `{{#Asked}}`, so the look never depends on a string the model or a translation
+  could change. When `Asked` is empty, it renders `{{Part}}` only when set (`core` when the course
+  has past exams, empty on examless courses).
 - **Topic is two fields, Lecture and Topic.** The number is set like the map's lecture number and
   the name like the map's region name. Source stays a free citation because scripts and past
   exams are cited differently.

@@ -53,6 +53,7 @@ import { cannotRead, EngineError, orUnreadable, type Unreadable } from './errors
 import {
   askAnswer,
   askFamilies,
+  askOffSlideAnswer,
   askQuestions,
   type Answer,
   type ExamsFile,
@@ -107,7 +108,7 @@ interface Item {
 
 type Vocabulary = Map<string, { name: string; lecture: number }>
 type BuiltLecture = Extract<Event, { type: 'built' }>['lectures'][number]
-type Runner = { model: AskModel; decide: Decide; writer: Writer }
+type Runner = { model: AskModel; examModel: AskModel; decide: Decide; writer: Writer }
 
 const each = <T, R>(items: T[], work: (item: T) => Promise<R>) => Promise.all(items.map(work))
 const begin = <T>(work: Promise<T>) => {
@@ -116,7 +117,7 @@ const begin = <T>(work: Promise<T>) => {
 }
 
 async function survey(ports: Ports, command: BuildCommand | EstimateCommand) {
-  const { store, pdf, model, decisions } = ports
+  const { store, pdf, model, examModel, decisions } = ports
   const course = command.course
   const existing = await readJson<CourseFile>(store, paths.course(course))
   const goal: Goal = command.goal ?? existing?.goal ?? 'good'
@@ -191,7 +192,16 @@ async function survey(ports: Ports, command: BuildCommand | EstimateCommand) {
     lectures,
     papers,
     estimate: {
-      ...estimate(sizes, goal, { model: model.price, decisions: decisions.price }, exams),
+      ...estimate(
+        sizes,
+        goal,
+        {
+          model: model.price,
+          examModel: examModel && examModel !== model ? examModel.price : undefined,
+          decisions: decisions.price,
+        },
+        exams,
+      ),
       unreadable,
     },
   }
@@ -252,19 +262,26 @@ export async function build(
 
   const capUsd = command.capUsd ?? estimated.capUsd
   emit({ type: 'estimate', ...estimated, capUsd })
-  const { model: baseModel, decide: baseDecide, stop } = createAsk(ports, meter, capUsd, signal)
+  const {
+    model: baseModel,
+    examModel: baseExamModel,
+    decide: baseDecide,
+    stop,
+  } = createAsk(ports, meter, capUsd, signal)
   phaseMs.read = now() - readStart
   emit({ type: 'phase', phase: 'read', status: 'done', total: read.length })
 
   const root: Runner = {
     model: baseModel,
+    examModel: baseExamModel,
     decide: baseDecide,
     writer: createWriter(baseModel, preset),
   }
   const ranked = (r: Runner, priority: number): Runner => {
     const model: AskModel = (req, schema, own) => r.model(req, schema, own ?? priority)
+    const examModel: AskModel = (req, schema, own) => r.examModel(req, schema, own ?? priority)
     const decide: Decide = (req, own) => r.decide(req, own ?? priority)
-    return { model, decide, writer: createWriter(model, preset) }
+    return { model, examModel, decide, writer: createWriter(model, preset) }
   }
   async function step<T>(r: Runner, name: Step, work: (r: Runner) => Promise<T>): Promise<T> {
     const time = (steps[name] ??= { ms: 0, calls: 0, callMs: 0, slowestMs: 0 })
@@ -280,11 +297,13 @@ export async function build(
       }
     }
     const model: AskModel = (req, schema, priority) => clock(() => r.model(req, schema, priority))
+    const examModel: AskModel = (req, schema, priority) =>
+      clock(() => r.examModel(req, schema, priority))
     const decide: Decide = (req, priority) =>
       req.questions.length === 0 ? r.decide(req, priority) : clock(() => r.decide(req, priority))
     const start = now()
     try {
-      return await work({ model, decide, writer: createWriter(model, preset) })
+      return await work({ model, examModel, decide, writer: createWriter(model, preset) })
     } finally {
       time.ms += now() - start
     }
@@ -494,7 +513,17 @@ export async function build(
         const families = await askFamilies(r.model, questions, places)
         const answered = await each(families, async (family) => {
           const lecture = lectures.find((l) => l.number === family.lecture)!
-          return { family, lecture, answer: await askAnswer(r.model, lecture, family) }
+          let answer = await askAnswer(r.model, lecture, family)
+          const onSlide = answer.fromSlides && answer.slide >= 1 && answer.slide <= lecture.slides
+          if (answer.standalone && !onSlide && ports.examModel && ports.examModel !== ports.model) {
+            const upgraded = await askOffSlideAnswer(
+              r.examModel,
+              { context: lecture.cardContext },
+              family,
+            )
+            answer = { ...upgraded, fromSlides: false, slide: 0 }
+          }
+          return { family, lecture, answer }
         })
         const added = new Map<OpenLecture, Fact[]>()
         for (const { family, lecture, answer } of answered) {

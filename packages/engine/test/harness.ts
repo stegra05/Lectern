@@ -63,6 +63,7 @@ export function onlyLecture2Costs(dollars: number): RunOptions {
 interface RunOptions {
   costPerCall?: number | ((request: ModelRequest) => number)
   price?: ModelPort['price']
+  examModel?: ModelPort
   script?: (request: ModelRequest) => unknown
   decide?: Parameters<typeof scriptedDecisions>[0]
 }
@@ -167,6 +168,7 @@ export function pipeline() {
         store: nodeStore(root),
         pdf: cachedPdfReader,
         model,
+        examModel: options.examModel,
         decisions: decider,
         anki: memoryAnki(),
         templates,

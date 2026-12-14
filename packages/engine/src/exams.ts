@@ -168,3 +168,36 @@ export const askAnswer = (
     { task: 'fill', system: SYSTEM, ...lecture, prompt: answerPrompt(family), effort: 'low' },
     AnswerSchema,
   )
+
+export const offSlideAnswerPrompt = (family: Family) =>
+  [
+    `A question past exams of this course asked, in ${family.papers === 1 ? 'one paper' : `${family.papers} papers`}:`,
+    family.question,
+    `It is about: ${family.concept}`,
+    '',
+    'The slides above did not answer this question. Answer it accurately from what you know of the subject.',
+    '- standalone: true when a student reading just the question and answer without the original',
+    '  exam paper has everything needed to answer.',
+    '- answer: one or two accurate sentences that answer the question on their own and name what it',
+    '  is about. Never invent slide details or claim the slides state it.',
+    '- items: how many things the answer lists when it is a list to recite, otherwise 0.',
+    '- fromSlides: false',
+    '- slide: 0',
+  ].join('\n')
+
+export const askOffSlideAnswer = (
+  ask: AskModel,
+  lecture: { context: string },
+  family: Family,
+): Promise<Answer> =>
+  ask(
+    {
+      task: 'fill',
+      system: SYSTEM,
+      context: lecture.context,
+      images: [],
+      prompt: offSlideAnswerPrompt(family),
+      effort: 'low',
+    },
+    AnswerSchema,
+  )

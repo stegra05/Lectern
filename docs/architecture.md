@@ -79,10 +79,13 @@ each with a closed reply schema:
 | `repair` | `low` | step 12 | the same form again, after rejection |
 | `split` | `low` | step 12 | two or three forms of the same type |
 
-The exam steps (section 3, 7a) run on the same port under the tasks above. Every request carries
-the lecture as `context` (slides as `[n] line / line`, slides under 100 characters of text also as
-PNG images), a `system` text (`SYSTEM` in `mapper.ts`: "You only fill forms ... Use only what the
-slides say, in the language of the slides ... no em-dashes") and a `prompt`.
+The exam steps (section 3, 8) run on `ModelPort`, with standalone off-slide exam answers routed
+to an optional `examModel` port (default `gpt-6.1-terra` in CLI/app live runs, skipped on `--model
+gpt-6.1-terra`). Every slide-backed request carries the lecture as `context` (slides as `[n] line
+/ line`, slides under 100 characters of text also as PNG images), a `system` text (`SYSTEM` in
+`mapper.ts`: "You only fill forms ... Use only what the slides say, in the language of the slides ...
+no em-dashes") and a `prompt`; off-slide exam re-answers pass `lecture.cardContext` (text only,
+`images: []`).
 
 **The decision model.** One port, `DecisionsPort` (`ports.ts`), one real adapter,
 `openaiDecisions` (`openai.ts`): OpenAI's Decisions API, `client.decisions.create`, model
@@ -202,12 +205,15 @@ papers not read before, and only in a build that has new lectures. The student a
 (`to: 'exams'`; "Past exams" in the course setup of the app), which stores them in `exams/`. Each new paper goes to the model whole and comes back as its
 questions, kept in `exams.json`. One call then sorts all new questions into families that ask for
 the same answer and places each family in a lecture of this build and a concept of it. One call per
-family, with that lecture's slides as context, writes the answer as one fact and says whether the
-slides hold it; when they do not, the model answers from what it knows. The fact carries the
-family's question and how many papers asked it, gets a kind like every other fact, and goes first in
-its concept, so that of two cards asking the same, the exam's is kept. Only questions of papers new
-in this build are placed: the questions of older papers already have their cards. Why: the
-measurement is in the comment at the top of `exams.ts`.
+family (`askAnswer` on `model`), with that lecture's slides as context, writes the answer as one
+fact and says whether the slides hold it (`fromSlides`). When `standalone` is true and
+`fromSlides` is false, and a distinct `examModel` port is wired (`gpt-6.1-terra` on live runs), a
+follow-up call (`askOffSlideAnswer` in `exams.ts`) re-answers from general knowledge with lecture
+text (`cardContext`, no images) while preserving `fromSlides: false` and `slide: 0`. The fact
+carries the family's question and how many papers asked it, gets a kind like every other fact, and
+goes first in its concept, so that of two cards asking the same, the exam's is kept. Only questions
+of papers new in this build are placed: the questions of older papers already have their cards.
+Why: the measurement is in the comment at the top of `exams.ts`.
 
 **9. Plan (code).** `plan` is a pure function and the only place that decides how many cards exist:
 
@@ -276,7 +282,9 @@ The fields of `design/cards/FIELDS.md` are built from the stored card by one fun
 `<mark>`, `Back` by role, `Slots` labels, cloze text for `cloze` and `cloze-list` (the list items
 become `{{cN::...}}` items), `Source` ("Lecture 2, slide 14"), `Excerpt`, `Slide` (an `<img>` named
 `l02-s14.png`), `Diagram` (the slide image, for the `diagram` role only), `Key` (the concept name).
-`Typed` is always empty. `Part` is `core` on non-exam cards only when the course has past exams, and empty otherwise.
+`Typed` is always empty. `Part` is `not on slides` on off-slide exam cards
+(`exam.fromSlides === false`), `core` on non-exam cards only when the course has past exams, and
+empty otherwise.
 
 **14. Organisation check (decision model).** One request per card that passed the gate, the card
 alone as the input (`cardInput`): predicate "This flashcard is about the organisation of the

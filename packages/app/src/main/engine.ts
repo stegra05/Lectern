@@ -53,6 +53,7 @@ export function engineFor({
     templates: nodeTemplates(templates),
     pdf: pdfjsReader,
     model: fake ? offlineModel(fakeDelayMs) : openaiModel(undefined, { apiKey: key ?? undefined }),
+    examModel: fake ? undefined : openaiModel('gpt-6.1-terra', { apiKey: key ?? undefined }),
     decisions: fake ? offlineDecisions(fakeDelayMs) : openaiDecisions({ apiKey: key ?? undefined }),
     now: Date.now,
   })
