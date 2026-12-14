@@ -38,16 +38,19 @@
   since showing a price for it would cost the student more attention than it costs money.
 - **`gpt-6-luna` is the default model** for writing and for decisions
   ([#130](https://github.com/stegra05/lectern/issues/130)); Steffen accepted this reading on
-  2026-11-17. One build with `gpt-6.1-terra` as
-  the writing model, on the same decks, papers and goal and judged the same way (2026-11-17),
-  held 47.5% of the marks of the dev papers with 656 cards and 137,583 tokens written, and cost
-  2.37 dollars against an estimate of 4.03. `gpt-6-luna` holds a mean of 51.0% over three builds
-  at about 0.33 dollars a build ([RFD 14](0014-the-quality-bar.md)). One terra build against
-  three luna builds reads unclear (a difference of -3.5 where 21.3 is believable). Terra costs
-  about seven times as much and its one build sits inside the spread of luna's. Limits: one
-  terra build; decisions stayed on `gpt-6-luna` in both; the measure is exam marks on the dev
-  papers, not recall against the reference deck, and no defect count was made; only the two
-  models the engine has prices for were tried.
+  2026-11-17 and confirmed on 2026-12-14 (D6) to ship `v3.0` on `gpt-6-luna` (`low` effort) with
+  `gpt-6.1-terra` reserved for off-slide past exam answers ([#188](https://github.com/stegra05/Lectern/issues/188)).
+  Stronger cheap model benchmarks (`gpt-6-luna` `medium`, `Claude Haiku 5.5`, `Muse Ember 1.1`)
+  wait until after `v3.0`, and `gpt-6.3-astra` `low` is ruled out for full builds on cost.
+  One build with `gpt-6.1-terra` as the writing model, on the same decks, papers and goal and
+  judged the same way (2026-11-17), held 47.5% of the marks of the dev papers with 656 cards and
+  137,583 tokens written, and cost 2.37 dollars against an estimate of 4.03. `gpt-6-luna` holds a
+  mean of 51.0% over three builds at about 0.33 dollars a build ([RFD 14](0014-the-quality-bar.md)).
+  One terra build against three luna builds reads unclear (a difference of -3.5 where 21.3 is
+  believable). Terra costs about seven times as much and its one build sits inside the spread of
+  luna's. Limits: one terra build; decisions stayed on `gpt-6-luna` in both; the measure is exam
+  marks on the dev papers, not recall against the reference deck, and no defect count was made; only
+  the two models the engine has prices for were tried.
 - **The prompt cache is set on purpose**: an explicit breakpoint, the same reply form and
   effort, and the first card of each type runs ahead to fill the cache.
 - **Calls are paced to the key's tokens a minute.** A key's limit counts cached input too, so

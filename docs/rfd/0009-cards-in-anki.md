@@ -61,6 +61,10 @@ to notes already in Anki without one).
   its id and review history. Typing is per note, not a second card template: a second template
   would create a second card with its own schedule, and a cloze note type cannot have one
   ([#128](https://github.com/stegra05/lectern/issues/128)).
+- **Optional companion Anki add-on** (decided 2026-12-14,
+  [#374](https://github.com/stegra05/Lectern/issues/374)): `v3.0` stays AnkiConnect-only so
+  desktop and phone review work without requiring an add-on install. An optional companion add-on
+  (for incremental subdeck top-ups and live typed-answer judging) is deferred to `v3.3` / `v3.4`.
 
 ## Open
 
