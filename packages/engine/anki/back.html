@@ -1,5 +1,5 @@
 <div class="lc lc-back lec-{{Lecture}} role-{{Role}}">
-  {{#Asked}}<div class="lc-tab is-asked">asked {{Asked}}×{{#Part}}, {{Part}}{{/Part}}</div>{{/Asked}}{{^Asked}}<div class="lc-tab">core</div>{{/Asked}}
+  {{#Asked}}<div class="lc-tab is-asked">asked {{Asked}}×{{#Part}}, {{Part}}{{/Part}}</div>{{/Asked}}{{^Asked}}{{#Part}}<div class="lc-tab">{{Part}}</div>{{/Part}}{{/Asked}}
   <div class="lc-sheet">
     <header class="lc-head"><span class="lc-lec">{{Lecture}}</span> <span class="lc-topic">{{Topic}}</span></header>
     <div class="lc-q">{{Front}}</div>

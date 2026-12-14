@@ -18,7 +18,9 @@ is already in Anki, a send upgrades its stylesheet and templates (the `styling` 
 
 Rules the design keeps: shared templates, no JavaScript, bundled or system fonts, WCAG AA in
 light and night, the ground set on `.card, .card.nightMode` (Anki's `body.nightMode` outranks
-`.card` otherwise). How the gallery renders cards with Anki's own engine:
+`.card` otherwise). On non-exam cards, the `core` tab appears only when the course has past exams;
+`Part` stays empty on examless courses so the template omits the tab. How the gallery renders cards
+with Anki's own engine:
 [`design/cards/NOTES.md`](../../design/cards/NOTES.md).
 
 ## Later, #193
@@ -50,5 +52,4 @@ calm default.
 
 ## Open
 
-- The `core` label and Structure's serif topic: [#129](https://github.com/stegra05/lectern/issues/129).
 - Nobody has seen the design in a real Anki client yet: [#134](https://github.com/stegra05/lectern/issues/134).

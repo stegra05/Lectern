@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { ankiConnect } from '../src/adapters/ankiconnect.ts'
 import { type AnkiPort, type CourseState, type ShownCard } from '../src/api.ts'
-import { SLIDES } from './fixtures.ts'
+import { EXAM, SLIDES } from './fixtures.ts'
 import { offlineEnv } from './harness.ts'
 import { makePdf, templates } from './helpers.ts'
 
@@ -401,5 +401,35 @@ describe('the AnkiConnect adapter', () => {
     await expect(ankiConnect('http://127.0.0.1:1').noteTypes()).rejects.toMatchObject({
       message: 'Anki is not open.',
     })
+  })
+})
+
+describe('core tab field on sent cards', () => {
+  it('sets Part to core on non-exam cards only when the course has past exams', async () => {
+    await env.reset()
+    await run({ type: 'create', name: 'Entrepreneurship WS26' })
+    await addAndBuild(COURSE, '01 Risk.pdf')
+    expect((await cardsOf(1)).every((c) => c.fields.Part === '')).toBe(true)
+    expect(await last({ type: 'send', course: COURSE })).toMatchObject({ type: 'sent' })
+    expect(env.anki.notes.every((n) => n.fields.Part === '')).toBe(true)
+
+    await env.reset()
+    await run({ type: 'create', name: 'Entrepreneurship WS26' })
+    await run({
+      type: 'add',
+      course: COURSE,
+      files: [{ name: 'Exam WS25.pdf', data: await makePdf([EXAM]) }],
+      to: 'exams',
+    })
+    await addAndBuild(COURSE, '01 Risk.pdf')
+    const listed = await cardsOf(1)
+    const coreCard = listed.find((c) => !c.exam)
+    const examCard = listed.find((c) => c.exam)
+    expect(coreCard?.fields.Part).toBe('core')
+    expect(examCard?.fields.Part).toBe('')
+    expect(await last({ type: 'send', course: COURSE })).toMatchObject({ type: 'sent' })
+    const sentNonExam = env.anki.notes.filter((n) => !n.fields.Asked)
+    expect(sentNonExam.length).toBeGreaterThan(0)
+    expect(sentNonExam.every((n) => n.fields.Part === 'core')).toBe(true)
   })
 })

@@ -276,7 +276,7 @@ The fields of `design/cards/FIELDS.md` are built from the stored card by one fun
 `<mark>`, `Back` by role, `Slots` labels, cloze text for `cloze` and `cloze-list` (the list items
 become `{{cN::...}}` items), `Source` ("Lecture 2, slide 14"), `Excerpt`, `Slide` (an `<img>` named
 `l02-s14.png`), `Diagram` (the slide image, for the `diagram` role only), `Key` (the concept name).
-`Typed` is always empty and `Part` is always empty.
+`Typed` is always empty. `Part` is `core` on non-exam cards only when the course has past exams, and empty otherwise.
 
 **14. Organisation check (decision model).** One request per card that passed the gate, the card
 alone as the input (`cardInput`): predicate "This flashcard is about the organisation of the

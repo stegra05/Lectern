@@ -122,6 +122,11 @@ export async function readJson<T>(store: Store, path: string): Promise<T | null>
 export const writeJson = (store: Store, path: string, value: unknown) =>
   store.write(path, `${JSON.stringify(value, null, 2)}\n`)
 
+export async function courseHasExams(store: Store, course: string): Promise<boolean> {
+  const files = await store.list(paths.exams(course))
+  return files.some((name) => /\.pdf$/i.test(name))
+}
+
 type CardInFile = Omit<Card, 'slots'> & {
   slots: Partial<Omit<Slots, 'answers'>> & {
     role: Role

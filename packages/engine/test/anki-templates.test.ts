@@ -74,6 +74,12 @@ describe('anki templates and Native stylesheet', () => {
         expect(clozeKnown.has(field), `${file} references unknown Cloze field ${field}`).toBe(true)
       }
     }
+    for (const file of ['front.html', 'back.html', 'cloze-front.html', 'cloze-back.html']) {
+      const html = readFileSync(join(ANKI_DIR, file), 'utf8')
+      expect(html).toContain(
+        '{{^Asked}}{{#Part}}<div class="lc-tab">{{Part}}</div>{{/Part}}{{/Asked}}',
+      )
+    }
   })
 
   it('retains the ownership header, dark mode, and every card role layout in style-native.css', () => {
@@ -82,6 +88,7 @@ describe('anki templates and Native stylesheet', () => {
     expect(css).toContain('.card.nightMode')
     expect(css).toContain('.lc-front .cloze')
     expect(css).toContain('.lc-tab.is-asked')
+    expect(css).toContain('.lc:not(:has(.lc-tab)) .lc-topic')
     expect(css).toContain('.lc-toggle')
     for (const role of ROLES) {
       expect(css, `style-native.css missing .role-${role}`).toContain(`.role-${role}`)
