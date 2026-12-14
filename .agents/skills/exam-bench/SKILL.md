@@ -2,7 +2,7 @@
 name: exam-bench
 description: |
   How to measure a Lectern deck or a change of the engine on the exam benchmark: score a build
-  on the marks of past papers it never saw, run the fast subagent judges (`flash_lite`/`flash`), and get the gate's one verdict
+  on the marks of past papers it never saw, run the fast subagent judges (`flash`), and get the gate's one verdict
   on a change. Use when asked whether a change made the cards better, to score or compare
   builds, to "run the benchmark", "run the judges" or "gate this change", when an engine change
   claims better coverage, or when working toward a score goal on your own.
@@ -33,8 +33,8 @@ procedure. Read RFD 14 once before your first run.
    presets, examples or tests. A score that rose that way is worthless.
 6. **The data stays out of git.** The repository is public and the papers are not ours. All of
    it lives in `eval-results/`, which only the main checkout has.
-7. **Judges are fast subagents (`flash_lite`/`flash`)**, one per batch, at most ten at once. Adjudication and
-   anything that needs judgement stays with you.
+7. **Judges are `flash` subagents (`TypeName: "self"`, `Model: "flash"`)**, one per batch, at most nine at once. Do NOT use `flash_lite` for judging (it collapses batches to all `no` or all `partial` and writes heuristic scripts). Adjudication and anything that needs judgement stays with you.
+8. **Never mix judge models across `--old` and `--new` in `bench.ts gate`.** `flash` scores ~8 points stricter than Claude Haiku on identical cards; when switching judge models, re-judge the old-side baseline in a separate verdict directory (for example `eval-results/bench/entrepreneurship-flash/`).
 
 ## Where things are
 
@@ -60,8 +60,9 @@ rubric files.
 ```sh
 node eval/refdeck.ts run <course folder> $R      # cards.json, cards.txt, slides.txt, meta.json
 node eval/bench.ts batches $RUBRIC $R            # pairs/NN.json: what no judge has decided yet
-# one Haiku judge per pairs/NN.json, see below
+# one flash judge per pairs/NN.json, see below
 python3 ../../.agents/skills/exam-bench/check-verdicts.py $R
+# verify every verdicts/NN.json has non-collapsed same/partial/no counts before report
 node eval/bench.ts report $RUBRIC $R             # the score, and standings.json
 ```
 
@@ -70,7 +71,7 @@ check doing its work: fix the verdict file, do not delete it.
 
 ## The judges
 
-Start one subagent per batch file with `Model: "flash_lite"` and this prompt, the paths filled in:
+Start one subagent per batch file with `TypeName: "self"` and `Model: "flash"` (never `flash_lite`) and this prompt, the paths filled in:
 
 ```text
 Read <repo>/packages/engine/eval/JUDGE-PAIRS.md completely and follow it exactly.
@@ -78,11 +79,14 @@ Read <repo>/packages/engine/eval/JUDGE-PAIRS.md completely and follow it exactly
 Run folder: <absolute path of $R>
 Your batch: pairs/NN.json in that folder (one entry per line; read all of it).
 Write your result to verdicts/NN.json in that folder. Do not read any other file under verdicts/.
+Judge every pair directly in your own reasoning. NEVER write or run a Python, JavaScript, or shell script to compute verdicts, and NEVER create or edit any file outside verdicts/NN.json in the run folder.
 Put all your cards.txt searches into one or two Bash calls (several grep commands in one call).
 Copy every card id exactly as the batch gives it.
 
 Reply with one line: the number of verdicts and how many are "same".
 ```
+
+- Always kill finished judge subagents (`manage_subagents` `kill_all`), check `git status -sb` for stray files, and inspect per-batch `same`/`partial`/`no` counts BEFORE calling `bench.ts report` (so collapsed batches never pollute `verdicts.json`). If any batch collapses, delete only that `verdicts/NN.json` and re-judge it with `Model: "flash"`.
 
 - A whole deck is about six batches and 850,000 fast-model tokens. Say the count before you start
   more than a handful.

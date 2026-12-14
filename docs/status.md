@@ -113,15 +113,15 @@ card arrived tagged `::own`.
   ([#264](https://github.com/stegra05/lectern/issues/264)). It exists for one course.
 - The dev baseline (three builds of v3 at `aaaf741` on the 14 papers before 2022) holds a mean of
   51.0% on the dev papers (53.8%, 46.0% and 53.1%) under Claude Haiku judges and 45.1% on the
-  test papers (46.7%, 44.4% and 44.2% under `flash_lite`; re-judged under `flash` to 46.3%,
-  43.3% and 45.8%). The merges of 2026-11-16 and #256 both read unclear on the gate with every guard
-  holding. Re-judged apples-to-apples under Gemini `flash` on `rubric-dev.json`, #110
-  (`mergeNearDuplicateFacts`, per-concept `roleCaps`, single-dimension contrast prompts/checks)
-  scored 43.3% (40.4%, 45.0%, 44.4%) vs 42.6% (45.6%, 37.3%, 44.8%) for the baseline (`+0.7`
-  points where `8.4` is believable, `Verdict: unclear`), with all five guards holding (cards
-  `667 -> 666`, words/answer `10.1 -> 9.7`, p90 `18.7 -> 17.3`, calls `902 -> 901`, tokens
-  written `270,301 -> 237,046`, `-12.3%`) and `diagram` cards halved (`49 -> 24..26`); no change
-  has passed the gate as `better`.
+  test papers (initially 46.7%, 44.4% and 44.2% under `flash_lite`; restored and re-judged
+  cleanly under Gemini `flash` to 46.3%, 43.3% and 45.8%, mean 45.1%, sd 1.58). Re-judged
+  apples-to-apples under Gemini `flash` on `rubric-dev.json` (in
+  `eval-results/bench/entrepreneurship-flash/`), the dev baseline holds 45.6%, 37.3% and 44.8%
+  (mean 42.6%, `-8.2` points stricter than Haiku on identical `v3tip-run1` cards). The merges of
+  2026-11-16 and #256 both read unclear on the gate with every guard holding, and #110 read
+  `unclear` (`43.3%` vs `42.6%`, `+0.7` points where `8.4` is believable) with all five guards
+  holding (`tokens written` `-12.3%`, `diagram` halved `49 -> 24..26`); no change has passed the
+  gate as `better`.
 - The sort of added files is measured on two folders. On the Entrepreneurship folder, which its
   rules were shaped on, 43 of 45 files the model read were on the right shelf at every threshold
   from 0.3 to 0.9, all 36 lectures and exams in, 2 other files let in as sure answers. On
