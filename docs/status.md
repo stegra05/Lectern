@@ -128,7 +128,10 @@ card arrived tagged `::own`.
   Grundlagen Datenbanken, in German and not used to shape the rules, 27 of 27 were on the right
   shelf at every threshold, nothing let in. Other courses are unmeasured. A file let in wrongly
   is taken out by hand while it has no cards.
-- No change of the run of 2026-11-16 was sent to a real Anki; the tests use an Anki in memory.
+- No change of the run of 2026-11-16 was sent to a real Anki; automated unit/e2e tests use an Anki in
+  memory, while `scripts/scratch-anki-smoke.sh` verifies offline engine delivery (note types, slide
+  media, incremental sends, and in-place card edits) against an isolated headless Anki +
+  AnkiConnect profile.
 - Since the cards are stored as slots, the lead-in highlight of a cloze list is gone (about one
   cloze list in ten had one), and courses built before must be built again.
 - The hidden window on macOS during a build has been tried by hand only; no committed test covers
