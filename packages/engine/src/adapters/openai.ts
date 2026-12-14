@@ -28,7 +28,7 @@ const PRICES: Record<
   },
 }
 const LONG_FROM = 272_000
-const QUESTIONS_PER_REQUEST = 200
+const QUESTIONS_PER_REQUEST = 400
 const RETRIES = 6
 const FILE_SECONDS = 86_400
 const PICTURE_TOKENS = 750

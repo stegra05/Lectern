@@ -163,4 +163,50 @@ describe('the OpenAI decision model', () => {
     })
     expect(answers).toEqual([{ type: 'choice', choice: 'exam', probability: 0.8 }])
   })
+
+  it('sends up to 400 questions per request and chunks larger batches', async () => {
+    const sizes: number[] = []
+    const server = createServer((req, res) => {
+      const chunks: Buffer[] = []
+      req.on('data', (c: Buffer) => chunks.push(c))
+      req.on('end', () => {
+        const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+          questions: unknown[]
+        }
+        sizes.push(body.questions.length)
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(
+          JSON.stringify({
+            model: 'gpt-6-luna',
+            answers: body.questions.map(() => ({
+              type: 'predicate',
+              name: null,
+              probability: 0.9,
+            })),
+            usage: {
+              input_tokens: 100,
+              input_tokens_details: { cached_tokens: 0, cache_write_tokens: 0 },
+              output_tokens: 0,
+              output_tokens_details: { reasoning_tokens: 0 },
+              total_tokens: 100,
+            },
+          }),
+        )
+      })
+    })
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+    servers.push(server)
+    const decisions = openaiDecisions({
+      apiKey: 'test',
+      baseURL: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+      maxRetries: 0,
+    })
+    const questions = Array.from({ length: 405 }, (_, i) => ({
+      type: 'predicate' as const,
+      statement: `Q${i}`,
+    }))
+    const answers = await decisions.decide({ context: 'A PDF.', images: [], questions, onUsage })
+    expect(sizes).toEqual([400, 5])
+    expect(answers).toHaveLength(405)
+  })
 })

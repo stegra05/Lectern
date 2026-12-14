@@ -13,8 +13,8 @@
 
 - **Closed questions go to a decision model**: kind of fact, worth of a fact, organisation, and
   the kind of an added file, unless its name already keeps it out (see below).
-  OpenAI's `POST /v1/decisions` on `gpt-6-luna` (GA since 2026-10-22; the SDK documents 1 to
-  200 questions per request, so the adapter sends 200). Google's `gemini-decision-1` exists
+  OpenAI's `POST /v1/decisions` on `gpt-6-luna` (GA since 2026-10-22; raised from 200 to
+  400 questions per request, verified live 2026-12-14, so the adapter sends 400). Google's `gemini-decision-1` exists
   but has no adapter. Neither returns explanations or publishes accuracy. About 2,000
   decisions for a course cost two to three cents.
 - **The input is as small as the question.** A card alone for the organisation check, one fact
