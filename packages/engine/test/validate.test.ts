@@ -453,12 +453,85 @@ describe('cloze, code, tooLong, saysNothing and leansOnSlides', () => {
         },
         [],
       ],
+      [
+        {
+          role: 'contrast',
+          slide: 25,
+          front: 'Risk preference?',
+          labels: ['Causation', 'Effectuation'],
+          answers: ['Causation: predictable return', 'affordable loss'],
+        },
+        ['the value of "Causation" repeats its label prefix; write only the value'],
+      ],
+      [
+        {
+          front: 'Why do VCs invest?',
+          answers: ['Opportunity: Opportunity: they invest because of ==scalable potential==.'],
+        },
+        ['repeated prefix; write the label once'],
+      ],
+      [
+        {
+          front: 'Opportunity: Opportunity: why do VCs invest?',
+          answers: ['Because of ==scalable potential==.'],
+        },
+        ['repeated prefix; write the label once'],
+      ],
+      [
+        {
+          front: 'How are profits shared?',
+          answers: ['1:1: equal split between ==partners==.'],
+        },
+        [],
+      ],
+      [
+        {
+          front: 'Why use strict prototypes in C?',
+          answers: ['Omission can cause ==unspecified behavior== at compile time.'],
+        },
+        [],
+      ],
+      [
+        {
+          front: 'Greiner: what crisis ends Phase 2?',
+          answers: ['Unspecified.'],
+        },
+        [
+          'the answer is a placeholder ("not stated" / "unspecified"); state the actual fact or drop the card',
+        ],
+      ],
+      [
+        {
+          role: 'cloze',
+          front: 'Greiner Phase 2 ends in {{c1::unspecified}} conflict.',
+          answers: [],
+        },
+        [
+          'the answer is a placeholder ("not stated" / "unspecified"); state the actual fact or drop the card',
+        ],
+      ],
+      [
+        {
+          role: 'chain',
+          slide: 20,
+          front: 'Greiner: after direction comes delegation; what crisis follows?',
+          labels: ['Direction', 'Delegation'],
+          answers: ['Unspecified crisis'],
+        },
+        [
+          'the answer is a placeholder ("not stated" / "unspecified"); state the actual fact or drop the card',
+        ],
+      ],
     ]
     for (const [over, expected] of cases) expect(saysNothing(draft(over))).toEqual(expected)
   })
 
   it.each([
     ['What does slide 16 invite students to do?', true],
+    ['Which two main subjects does Session 6 cover?', true],
+    ['Was behandelt Vorlesung II zur Normalisierung?', true],
+    ['Which topics does Kapitel 3 cover?', true],
+    ['What does Class 6 introduce?', true],
     ['What does the lecture prioritize first when generating ideas?', true],
     ['Last session: what was covered?', true],
     ['Today’s topics:', true],
@@ -470,12 +543,29 @@ describe('cloze, code, tooLong, saysNothing and leansOnSlides', () => {
     ['Which brainstorming session rule defers judgement?', false],
     ['What does the class constructor initialise?', false],
     ['How does the session token expire?', false],
+    ['How does session 0-RTT resume TLS connections?', false],
     ['Which methods are overridden in class B?', false],
     ['HIGGS case: what was the start-up trying to find?', false],
   ])('leansOnSlides(%s) -> %s', (front, rejected) => {
     expect(leansOnSlides(draft({ front, role: 'definition' })).length > 0).toBe(rejected)
+  })
+
+  it('rejects diagram questions that lean on slide numbers', () => {
     expect(
-      leansOnSlides(draft({ front: 'Draw the framework on the slide.', role: 'diagram' })),
+      leansOnSlides(
+        draft({
+          front: 'Draw the framework representing the product concept on slide 82 from memory.',
+          role: 'diagram',
+        }),
+      ).length > 0,
+    ).toBe(true)
+    expect(
+      leansOnSlides(
+        draft({
+          front: 'Draw the Startup Valley of Death framework from memory.',
+          role: 'diagram',
+        }),
+      ),
     ).toEqual([])
   })
 })

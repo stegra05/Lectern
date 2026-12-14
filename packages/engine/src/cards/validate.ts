@@ -115,17 +115,19 @@ function answer(spec: RoleSpec, answers: string[], labels: string[]): string[] {
 }
 
 const MATERIAL =
-  /\b(?:slides?|folien?|wrap-up)\b|\b(?:the|this|last|previous|next|today[’']?s)\s+(?:lecture\b|(?:session|class)(?=\s*(?:[:,;.?!]|$)))|\blecture[’']s\b|\bin class(?=\s*(?:[:,;.?!]|$))|\btoday[’']?s\s+(?:two\s+)?topics\b|\b(?:der|dieser|letzten?|heutigen?)\s+(?:vorlesung|sitzung)\b/i
+  /\b(?:slides?|folien?|wrap-up)\b|\b(?:the|this|last|previous|next|today[’']?s)\s+(?:lecture\b|(?:session|class)(?=\s*(?:[:,;.?!]|$)))|\b(?:session|lecture|sitzung|vorlesung|einheit|kapitel)\s+(?:\d+|[ivx]+)(?![-\p{L}\p{N}])|\bclass\s+\d+(?![-\p{L}\p{N}])|\blecture[’']s\b|\bin class(?=\s*(?:[:,;.?!]|$))|\btoday[’']?s\s+(?:two\s+)?topics\b|\b(?:der|dieser|letzten?|heutigen?)\s+(?:vorlesung|sitzung)\b/iu
 
 export function leansOnSlides(draft: Draft): string[] {
-  if (draft.role === 'diagram' || !MATERIAL.test(draft.front)) return []
+  if (!MATERIAL.test(draft.front)) return []
   return [
     'the question refers to the slides or the session; ask about the subject itself, so that the card stands without the slides',
   ]
 }
 
 const NO_VALUE =
-  /\b(?:not|nicht)\s+(?:stated|specified|given|mentioned|named|applicable|angegeben|genannt|erwähnt)\b|^(?:none|n\/a|unknown|keine angabe|unbekannt)\b|\bno specific\b/i
+  /\b(?:not|nicht)\s+(?:stated|specified|given|mentioned|named|applicable|shown|angegeben|genannt|erwähnt)\b|^(?:none|n\/a|unknown|unspecified|unnamed|unklar|keine angabe|unbekannt)\b|\bunspecified\s+(?:crisis|stage|phase|step|value|reason|factor|item|name)\b|\bno specific\b|\bnicht\s+näher\b/i
+
+const DOUBLED_PREFIX = /^([^:\n]*\p{L}[^:\n]{0,39}):\s*\1:\s+/iu
 
 const stems = (text: string): string[] => {
   const plain = text.replace(/==/g, '')
@@ -140,16 +142,38 @@ export function saysNothing(draft: Draft): string[] {
   const labels = draft.labels.map((l) => l.trim())
   const asked = new Set(stems(front))
   const fresh = (text: string, known: Set<string>) => stems(text).filter((s) => !known.has(s))
+  const problems: string[] = []
+  const hasDoubled = (text: string) => DOUBLED_PREFIX.test(text.replace(/==/g, ''))
+
+  if ([front, ...labels, ...answers].some(hasDoubled)) {
+    problems.push('repeated prefix; write the label once')
+  }
+  let hasPlaceholder = false
+  if (draft.role !== 'contrast') {
+    const values =
+      draft.role === 'cloze'
+        ? [...front.matchAll(CLOZE)].map((m) => m[2]!.trim())
+        : spec.back === 'formula'
+          ? answers.slice(1)
+          : answers
+    if (values.some((v) => NO_VALUE.test(v.replace(/==/g, '').trim()))) {
+      hasPlaceholder = true
+      problems.push(
+        'the answer is a placeholder ("not stated" / "unspecified"); state the actual fact or drop the card',
+      )
+    }
+  }
 
   if (spec.back === 'term') {
     const term = wordingKey(answers[0] ?? '')
     if (term !== '' && ` ${wordingKey(front)} `.includes(` ${term} `)) {
-      return [`the question already contains its answer "${answers[0]}"; ask without naming it`]
+      problems.push(
+        `the question already contains its answer "${answers[0]}"; ask without naming it`,
+      )
     }
-    return []
+    return problems
   }
   if (draft.role === 'contrast') {
-    const problems: string[] = []
     if (wordingKey(answers[0] ?? '') === wordingKey(answers[1] ?? '')) {
       problems.push('both sides have the same value; a contrast needs two different values')
     }
@@ -157,8 +181,15 @@ export function saysNothing(draft: Draft): string[] {
     answers.forEach((value, i) => {
       const label = labels[i] ?? ''
       const own = new Set(stems(label))
-      if (NO_VALUE.test(value.replace(/==/g, ''))) {
+      const clean = value.replace(/==/g, '').trim()
+      if (NO_VALUE.test(clean)) {
         problems.push(`the side "${label}" has no value; a contrast needs what holds for each side`)
+      } else if (
+        label !== '' &&
+        !hasDoubled(value) &&
+        clean.toLowerCase().startsWith(`${label.toLowerCase()}:`)
+      ) {
+        problems.push(`the value of "${label}" repeats its label prefix; write only the value`)
       } else if (stems(value).some((s) => own.has(s)) && fresh(value, given).length === 0) {
         problems.push(
           `the value of "${label}" only repeats its label; say what holds for that side`,
@@ -167,23 +198,24 @@ export function saysNothing(draft: Draft): string[] {
     })
     return problems
   }
-  if (draft.role === 'definition' || draft.role === 'why') {
+  if ((draft.role === 'definition' || draft.role === 'why') && !hasPlaceholder) {
     const marked = /==([^=]+)==/.exec(answers[0] ?? '')?.[1]
     const named = (text: string) =>
       stems(text).length > 0
         ? fresh(text, asked).length === 0
         : ` ${wordingKey(front)} `.includes(` ${wordingKey(text)} `)
-    if (marked && !named(marked)) return []
+    if (marked && !named(marked)) return problems
     if (fresh(answers.join(' '), asked).length < 2) {
-      return ['the answer only repeats the question; say what the slide adds']
+      problems.push('the answer only repeats the question; say what the slide adds')
+      return problems
     }
     if (marked) {
-      return [
+      problems.push(
         `"${marked}" is marked but the question already names it; mark the words that answer the question`,
-      ]
+      )
     }
   }
-  return []
+  return problems
 }
 
 function clozeSentence(text: string): string[] {
