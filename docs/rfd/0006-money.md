@@ -65,18 +65,20 @@ The first full run before the cache fix cost 48.4 cents, 2.6 times its estimate.
 fix the same decks cost 16.7 cents, and one deck 60 percent less. The full slide-by-slide run
 of 2026-11-15 cost 45 cents against an estimate of 69.
 
-Spent from the 50 dollars: about 1.10 by the end of 2026-11-14, plus the runs of 2026-11-15.
-The paid runs of 2026-11-16 and 2026-11-17 cost 6.26 dollars together: 0.04 on the 16th; on
-the 17th 1.08 for three builds with #256, 0.98 for three builds of v3, 2.37 for the terra build,
-1.79 for Grundlagen Datenbanken and under a cent for the sort of its files.
+Logged runs in `eval-results/v3-courses/*/runs/*.json` total 10.66 dollars across 2026-11-14
+to 2026-11-17 (0.48 on the 14th, 1.67 on the 15th, 2.29 on the 16th, 6.21 on the 17th), plus
+under a cent for file sorting and the 2026-12-14 API probe.
 Each run records its own cost in `runs/NNN.json` of its course folder, in dollars and in euros
 (`costEur`, as the app shows it). A run that fails is recorded too, marked `failed`, so money
 spent on it shows.
 
 ## Unverified
 
-- Prices are constants from v2, never checked against an OpenAI bill. Cached decision input is
-  priced at the full rate as an upper bound.
-- Whether `gpt-6-luna` accepts an effort below `low`.
+- Prices are constants from v2, never checked against an OpenAI bill
+  ([#187](https://github.com/stegra05/Lectern/issues/187)). Cached decision input is priced at
+  the full rate as an upper bound.
+- Verified on 2026-12-14 (`#187`): `gpt-6-luna` accepts `reasoning: { effort: 'none' }` and
+  rejects `'minimal'` (`'none'`, `'low'`, `'medium'`, `'high'`, `'xhigh'`, `'max'`), and
+  `POST /v1/decisions` accepts over 200 questions in one request (205 tested).
 - Whether the Decisions API shares the writing model's tokens a minute. It is not paced; no
   decision request has been limited so far.

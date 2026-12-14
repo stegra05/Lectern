@@ -95,17 +95,19 @@ card arrived tagged `::own`.
 ## Unverified
 
 - Past papers added after a course's lectures are built change no card already made; they count
-  only for lectures built later. Answers the model wrote are not checked against the readings.
+  only for lectures built later. In a model audit of the 34 off-slide exam cards in `v3tip-1`
+  against the reference deck (2026-12-14, [#188](https://github.com/stegra05/Lectern/issues/188)),
+  22 were accurate, 8 imprecise and 4 wrong; Steffen's 10-card spot-check is pending.
 - The exam step has run on two courses. On Grundlagen Datenbanken (6 papers, 109 exam cards)
   about 17 of the 28 cards answered off the slides do not stand alone, because the question is a
   task on the paper's own scenario ([#342](https://github.com/stegra05/Lectern/issues/342)); the
   81 exam cards answered from the slides were not read.
 - The exam rubric is model-made and no person has checked it
   ([#264](https://github.com/stegra05/lectern/issues/264)). It exists for one course.
-- The dev baseline (three builds of v3 at `aaaf741` on the 14 papers before 2022: 53.8%, 46.0%
-  and 53.1% of the dev marks, mean 51.0) has not been read on the test papers
-  ([#270](https://github.com/stegra05/lectern/issues/270)). The merges of 2026-11-16 and #256
-  both read unclear on the gate with every guard holding; no change has passed it as better.
+- The dev baseline (three builds of v3 at `aaaf741` on the 14 papers before 2022) holds a mean of
+  51.0% on the dev papers (53.8%, 46.0% and 53.1%) and 45.1% on the test papers (46.7%, 44.4%
+  and 44.2%). The merges of 2026-11-16 and #256 both read unclear on the gate with every guard
+  holding; no change has passed it as better.
 - The sort of added files is measured on two folders. On the Entrepreneurship folder, which its
   rules were shaped on, 43 of 45 files the model read were on the right shelf at every threshold
   from 0.3 to 0.9, all 36 lectures and exams in, 2 other files let in as sure answers. On
