@@ -16,5 +16,5 @@
     "noFallthroughCasesInSwitch": true,
     "skipLibCheck": true
   },
-  "include": ["src", "test", "cloudflare.config.ts"]
+  "include": ["src", "test", "cloudflare.config.ts", "vite.config.ts", "vitest.config.ts"]
 }

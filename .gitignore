@@ -1,5 +1,6 @@
 node_modules
 dist
+.cloudflare
 .DS_Store
 *.local
 .playwright-mcp
