@@ -4,6 +4,7 @@ import { Hono } from 'hono'
 import type { ProxyEnv, ProxyRuntime } from './env.ts'
 import { adminRoutes } from './routes/admin.ts'
 import { authRoutes } from './routes/auth.ts'
+import { proxyRoutes } from './routes/proxy.ts'
 
 export function createApp(env: ProxyEnv, runtime?: ProxyRuntime): Hono {
   const app = new Hono()
@@ -38,6 +39,7 @@ export function createApp(env: ProxyEnv, runtime?: ProxyRuntime): Hono {
   )
 
   app.route('/', authRoutes(env, runtime))
+  app.route('/', proxyRoutes(env, runtime))
   app.route('/', adminRoutes(env, runtime))
 
   app.notFound((c) =>
