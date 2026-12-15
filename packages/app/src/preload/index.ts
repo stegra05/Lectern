@@ -29,8 +29,13 @@ const bridge: Bridge = {
       ipcRenderer.off('engine:event', listener)
     }
   },
-  settings: () => ipcRenderer.invoke('settings:get'),
-  saveKey: (key: string) => ipcRenderer.invoke('key:save', key),
+  account: () => ipcRenderer.invoke('account:get'),
+  requestCode: (email: string, inviteCode?: string) =>
+    ipcRenderer.invoke('auth:request-code', email, inviteCode),
+  verifyCode: (email: string, code: string, inviteCode?: string) =>
+    ipcRenderer.invoke('auth:verify-code', email, code, inviteCode),
+  signOut: () => ipcRenderer.invoke('auth:sign-out'),
+  deleteAccount: () => ipcRenderer.invoke('auth:delete-account'),
   platform: process.platform,
 }
 

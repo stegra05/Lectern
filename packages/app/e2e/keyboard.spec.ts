@@ -31,8 +31,12 @@ test('a new course to a changed card, with the keyboard only', async () => {
   }
 
   await test.step('first run and a new course', async () => {
-    await page.getByPlaceholder('sk-...').fill('sk-offline-test')
-    await tabTo(page.getByRole('button', { name: 'Continue' }))
+    await page.getByLabel('Email address').fill('student@tum.de')
+    await page.getByLabel('Pilot invite code').fill('LECTERN-TEST')
+    await tabTo(page.getByRole('button', { name: 'Send sign-in code' }))
+    await page.keyboard.press('Enter')
+    await page.getByLabel('6-digit code').fill('123456')
+    await tabTo(page.getByRole('button', { name: 'Sign in' }))
     await page.keyboard.press('Enter')
     await tabTo(page.getByRole('button', { name: 'New course' }))
     await page.keyboard.press('Enter')

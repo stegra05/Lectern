@@ -20,10 +20,10 @@ export interface AnkiNote {
 
 /**
  * Starts the built app on the offline models, with its own empty data folder and its window
- * hidden, so a test never touches the student's courses, key, money or desktop.
+ * hidden, so a test never touches the student's courses, credits, or desktop.
  */
 export async function launch(
-  options: { courses?: string; delayMs?: number } = {},
+  options: { courses?: string; delayMs?: number; fakeCredits?: number } = {},
 ): Promise<Launched> {
   const data = await mkdtemp(join(tmpdir(), 'lectern-app-'))
   const courses = options.courses ?? join(data, 'courses')
@@ -36,6 +36,9 @@ export async function launch(
       ...process.env,
       LECTERN_FAKE: '1',
       LECTERN_FAKE_DELAY: String(options.delayMs ?? 0),
+      ...(options.fakeCredits !== undefined
+        ? { LECTERN_FAKE_CREDITS: String(options.fakeCredits) }
+        : {}),
       LECTERN_DATA: data,
       LECTERN_COURSES: courses,
       LECTERN_SHOW: show ? '1' : '0',
@@ -55,4 +58,18 @@ export async function launch(
       await readFile(join(data, 'anki-notes.json'), 'utf8').catch(() => '[]'),
     ) as AnkiNote[]
   return { app, page, courses, notes }
+}
+
+/** Signs in through the offline FirstRun Email OTP + invite flow. */
+export async function signIn(
+  page: Page,
+  email = 'student@tum.de',
+  invite = 'LECTERN-TEST',
+  code = '123456',
+): Promise<void> {
+  await page.getByLabel('Email address').fill(email)
+  await page.getByLabel('Pilot invite code').fill(invite)
+  await page.getByRole('button', { name: 'Send sign-in code' }).click()
+  await page.getByLabel('6-digit code').fill(code)
+  await page.getByRole('button', { name: 'Sign in' }).click()
 }

@@ -11,7 +11,8 @@ import { pdfjsReader } from '@lectern/engine/adapters/pdfjs'
 export interface EngineOptions {
   courses: string
   templates: string
-  key: string | null
+  token: string | null
+  proxyUrl: string
   fake: boolean
   fakeDelayMs: number
   notesFile: string
@@ -43,20 +44,26 @@ function writingNotes(anki: MemoryAnki, file: string): MemoryAnki {
 export function engineFor({
   courses,
   templates,
-  key,
+  token,
+  proxyUrl,
   fake,
   fakeDelayMs,
   notesFile,
   ankiUrl,
 }: EngineOptions): Engine {
+  const openaiOptions = {
+    apiKey: token ?? '',
+    baseURL: `${proxyUrl.replace(/\/$/, '')}/v1`,
+    hosted: true,
+  }
   return createEngine({
     store: nodeStore(courses),
     anki: fake ? writingNotes(offlineAnki, notesFile) : ankiConnect(ankiUrl),
     templates: nodeTemplates(templates),
     pdf: pdfjsReader,
-    model: fake ? offlineModel(fakeDelayMs) : openaiModel(undefined, { apiKey: key ?? undefined }),
-    examModel: fake ? undefined : openaiModel('gpt-6.1-terra', { apiKey: key ?? undefined }),
-    decisions: fake ? offlineDecisions(fakeDelayMs) : openaiDecisions({ apiKey: key ?? undefined }),
+    model: fake ? offlineModel(fakeDelayMs) : openaiModel(undefined, openaiOptions),
+    examModel: fake ? undefined : openaiModel('gpt-6.1-terra', openaiOptions),
+    decisions: fake ? offlineDecisions(fakeDelayMs) : openaiDecisions(openaiOptions),
     now: Date.now,
   })
 }

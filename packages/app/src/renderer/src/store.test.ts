@@ -176,21 +176,56 @@ describe('a form with unsaved text & jumpTo', () => {
   })
 })
 
-describe('the key, adding files, goal, delete and timeLeft', () => {
+describe('account, adding files, goal, delete and timeLeft', () => {
   afterEach(() => vi.useRealTimers())
 
-  it('turns saveKey and settings rejections into user-facing failures', async () => {
+  it('turns requestCode and account rejections into user-facing failures', async () => {
     const { lectern } = (globalThis as unknown as { window: { lectern: object } }).window
     Object.assign(lectern, {
-      saveKey: () => Promise.reject(new Error('EACCES')),
-      settings: () => Promise.reject(new Error('EACCES')),
+      requestCode: () => Promise.reject(new Error('EACCES')),
+      account: () => Promise.reject(new Error('EACCES')),
     })
-    const result = await useStore.getState().saveKey('sk-test')
+    const result = await useStore.getState().requestCode('student@tum.de')
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.fix).not.toBe('')
     await useStore.getState().start()
     expect(useStore.getState().screen).toBe('courses')
-    expect(useStore.getState().failure?.message).toBe('Lectern could not read its settings.')
+    expect(useStore.getState().failure?.message).toBe('Lectern could not read your account.')
+  })
+
+  it('blocks starting a build when estimated credits exceed remaining allowance', async () => {
+    let built = false
+    handlers.build = () => {
+      built = true
+      return []
+    }
+    handlers.estimate = () => [
+      {
+        type: 'estimate',
+        lectures: 1,
+        slides: 10,
+        cards: 10,
+        costUsd: 0.2,
+        costEur: 0.2,
+        credits: 20,
+        capUsd: 0.6,
+        unreadable: [],
+      },
+    ]
+    useStore.setState({
+      account: {
+        signedIn: true,
+        email: 'student@tum.de',
+        creditsRemaining: 5,
+        creditsInitial: 500,
+        microcreditsRemaining: 5_000_000,
+        suspended: false,
+      },
+    })
+    await useStore.getState().openCourse('a')
+    await useStore.getState().build()
+    expect(built).toBe(false)
+    expect(useStore.getState().failure?.message).toBe('Not enough credits left for this build.')
   })
 
   it('scopes addProblem to the target course and clears on build or send', async () => {

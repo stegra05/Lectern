@@ -1,14 +1,13 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { launch } from './launch.ts'
+import { launch, signIn } from './launch.ts'
 import { LECTURES, makePdf } from './pdf.ts'
 
 test('a formula card is typeset in the side panel, offline', async () => {
   const { app, page } = await launch()
   try {
-    await page.getByPlaceholder('sk-...').fill('sk-offline-test')
-    await page.getByRole('button', { name: 'Continue' }).click()
+    await signIn(page)
     await page.getByRole('button', { name: 'New course' }).click()
     await page.getByLabel('Name of the new course').fill('Entrepreneurship')
     await page.keyboard.press('Enter')

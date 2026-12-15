@@ -1,39 +1,56 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import { version } from '../../../../package.json'
 import appIcon from '../assets/icon.svg'
 import appIconDark from '../assets/icon-dark.svg'
+import { plural } from '../lecture.ts'
 import { useStore } from '../store.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { TitleBar } from '../ui/TitleBar.tsx'
 
-/** One page: the OpenAI key, then the version. */
+const PRIVACY_URL = 'https://lectern.stegra05.com/privacy/'
+
+/** Account details, remaining pilot credits, privacy notice, sign out, deletion, and version. */
 export function Settings() {
-  const settings = useStore((s) => s.settings)
+  const account = useStore((s) => s.account)
   const course = useStore((s) => s.course)
   const back = useStore((s) => s.back)
   const closeSettings = useStore((s) => s.closeSettings)
-  const saveKey = useStore((s) => s.saveKey)
-  const [key, setKey] = useState('')
-  const [state, setState] = useState<
-    | { kind: 'idle' }
-    | { kind: 'busy' }
-    | { kind: 'saved' }
-    | { kind: 'failed'; message: string; fix: string }
-  >({ kind: 'idle' })
-  if (!settings) return null
+  const refreshAccount = useStore((s) => s.refreshAccount)
+  const signOut = useStore((s) => s.signOut)
+  const deleteAccount = useStore((s) => s.deleteAccount)
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    if (!key.trim() || state.kind === 'busy') return
-    setState({ kind: 'busy' })
-    const result = await saveKey(key.trim())
-    if (result.ok) {
-      setKey('')
-      setState({ kind: 'saved' })
-    } else {
-      setState({ kind: 'failed', message: result.message, fix: result.fix })
+  const [refreshing, setRefreshing] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState<{ message: string; fix: string } | null>(null)
+
+  if (!account) return null
+
+  async function onRefresh() {
+    if (refreshing) return
+    setRefreshing(true)
+    await refreshAccount()
+    setRefreshing(false)
+  }
+
+  async function onDelete() {
+    if (busy) return
+    setBusy(true)
+    setDeleteError(null)
+    const result = await deleteAccount()
+    if (!result.ok) {
+      setBusy(false)
+      setDeleteError({ message: result.message, fix: result.fix })
     }
   }
+
+  const allowanceText = account.offline
+    ? 'Offline'
+    : account.suspended
+      ? 'Paused'
+      : account.creditsRemaining !== null && account.creditsInitial !== null
+        ? `${plural(account.creditsRemaining, 'credit')} of ${account.creditsInitial} left`
+        : 'Signed out'
 
   return (
     <div className="set">
@@ -48,65 +65,105 @@ export function Settings() {
       />
       <main className="set-main">
         <header className="set-head">
-          <h1 className="t-title">Your OpenAI key</h1>
+          <h1 className="t-title">Your account</h1>
           <p className="t-secondary">
-            Lectern sends your slides to OpenAI to write your cards, using your own key.
+            Lectern sends your slides through its server to OpenAI using your pilot allowance.
           </p>
         </header>
+
         <div className="set-group set-rows">
           <div className="set-row">
-            <span>Key</span>
-            {settings.hasKey ? (
-              <span className="set-key-ok">
-                <Icon name="check" size={13} stroke={1.9} />
-                Stored on this computer
-              </span>
-            ) : (
-              <span className="t-secondary">No key stored</span>
-            )}
+            <span>Email</span>
+            <span className="t-secondary">{account.email ?? 'Not signed in'}</span>
+          </div>
+          <div className="set-row set-row-rule">
+            <span>Allowance</span>
+            <span className="set-row-end">
+              <span className="num">{allowanceText}</span>
+              <button
+                type="button"
+                className="btn btn-quiet btn-accent"
+                disabled={refreshing}
+                onClick={() => void onRefresh()}
+              >
+                {refreshing ? 'Refreshing' : 'Refresh'}
+              </button>
+            </span>
+          </div>
+          <div className="set-row set-row-rule">
+            <span>Privacy</span>
+            <a className="entry-link" href={PRIVACY_URL} target="_blank" rel="noreferrer">
+              Privacy policy
+            </a>
           </div>
         </div>
-        <form className="set-group set-key" onSubmit={(e) => void submit(e)}>
-          <label htmlFor="set-key-input" className="set-key-label">
-            {settings.hasKey ? 'Replace the key' : 'Add your key'}
-          </label>
-          <div className="set-key-line">
-            <input
-              id="set-key-input"
-              className="field"
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="sk-..."
-              value={key}
-              disabled={state.kind === 'busy'}
-              onChange={(e) => {
-                setKey(e.target.value)
-                if (state.kind !== 'busy') setState({ kind: 'idle' })
-              }}
-            />
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={!key.trim() || state.kind === 'busy'}
-            >
-              {state.kind === 'busy' ? 'Checking key' : 'Save key'}
+
+        <div className="set-group set-account-actions">
+          <div className="set-row">
+            <span>Session</span>
+            <button type="button" className="btn" disabled={busy} onClick={() => void signOut()}>
+              {account.signedIn || account.offline ? 'Sign out' : 'Sign in'}
             </button>
           </div>
-          <p className="set-key-note" role="status" hidden={state.kind === 'failed'}>
-            {state.kind === 'busy' && 'Checking the key with OpenAI.'}
-            {state.kind === 'saved' && 'OpenAI accepted the key. It is stored and in use.'}
-            {state.kind === 'idle' && 'Lectern checks the key with OpenAI before it stores it.'}
-          </p>
-          {state.kind === 'failed' && (
-            <div className="set-key-failed" role="alert">
-              <Icon name="warning" size={14} stroke={1.6} />
-              <p>
-                <b>{state.message}</b> {state.fix}
+
+          {!confirmDelete ? (
+            <div className="set-row set-row-rule">
+              <span>Account data</span>
+              <button
+                type="button"
+                className="btn btn-quiet course-delete-action"
+                disabled={busy || (!account.signedIn && !account.offline)}
+                onClick={() => setConfirmDelete(true)}
+              >
+                Delete account
+              </button>
+            </div>
+          ) : (
+            <div
+              className="set-delete-confirm set-row-rule"
+              role="group"
+              aria-labelledby="account-delete-ask"
+            >
+              <h2 id="account-delete-ask" className="panel-h2">
+                Delete your Lectern account?
+              </h2>
+              <p className="t-secondary">
+                This permanently deletes your email, sessions, credit balance, and usage records
+                from the server. Your local courses and Anki decks stay untouched.
               </p>
+              {deleteError && (
+                <div className="set-key-failed" role="alert">
+                  <Icon name="warning" size={14} stroke={1.6} />
+                  <p>
+                    <b>{deleteError.message}</b> {deleteError.fix}
+                  </p>
+                </div>
+              )}
+              <div className="course-delete-buttons">
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  onClick={() => {
+                    setConfirmDelete(false)
+                    setDeleteError(null)
+                  }}
+                >
+                  Keep account
+                </button>
+                <button
+                  type="button"
+                  className="btn course-delete-action"
+                  disabled={busy}
+                  onClick={() => void onDelete()}
+                >
+                  {busy ? 'Deleting' : 'Delete account permanently'}
+                </button>
+              </div>
             </div>
           )}
-        </form>
+        </div>
+
         <div className="set-group set-about">
           <picture>
             <source srcSet={appIconDark} media="(prefers-color-scheme: dark)" />

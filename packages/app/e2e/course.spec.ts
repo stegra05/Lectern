@@ -1,7 +1,7 @@
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { launch, type Launched } from './launch.ts'
+import { launch, signIn, type Launched } from './launch.ts'
 import { LATER, LECTURES, makePdf } from './pdf.ts'
 
 /**
@@ -27,10 +27,9 @@ test.afterAll(async () => {
 test('from creating a course to its cards in Anki, and a lecture added later', async () => {
   const { page } = launched
 
-  await test.step('first run: the key', async () => {
+  await test.step('first run: email sign-in', async () => {
     await expect(page.getByRole('heading', { name: 'Welcome to Lectern' })).toBeVisible()
-    await page.getByPlaceholder('sk-...').fill('sk-offline-test')
-    await page.getByRole('button', { name: 'Continue' }).click()
+    await signIn(page)
   })
 
   await test.step('courses: create one', async () => {
@@ -298,10 +297,11 @@ test('from creating a course to its cards in Anki, and a lecture added later', a
     expect(await launched.notes()).toHaveLength(first)
   })
 
-  await test.step('settings: the key is stored', async () => {
+  await test.step('settings: account and credits are shown', async () => {
     await page.getByRole('button', { name: 'Settings' }).click()
-    await expect(page.getByRole('heading', { name: 'Your OpenAI key' })).toBeVisible()
-    await expect(page.getByText('Stored on this computer')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible()
+    await expect(page.getByText('student@tum.de')).toBeVisible()
+    await expect(page.getByText('500 credits of 500 left')).toBeVisible()
     await page.getByRole('button', { name: 'Entrepreneurship' }).click()
   })
 

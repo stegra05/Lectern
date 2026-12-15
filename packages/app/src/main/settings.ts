@@ -1,41 +1,7 @@
 import { safeStorage } from 'electron'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import type { AccountState, AuthResult, KeyResult, Settings } from '../shared/contract.ts'
-
-export interface SettingsStore {
-  get(): Promise<Settings>
-  key(): Promise<string | null>
-  saveKey(key: string): Promise<KeyResult>
-}
-
-export function settingsStore(dir: string, fake: boolean): SettingsStore {
-  const keyPath = join(dir, 'openai.key')
-  let fakeKey = false
-  return {
-    async key() {
-      if (process.env.OPENAI_API_KEY) return process.env.OPENAI_API_KEY
-      try {
-        return safeStorage.decryptString(await readFile(keyPath))
-      } catch {
-        return null
-      }
-    },
-    async get() {
-      return { provider: 'openai', hasKey: fake ? fakeKey : (await this.key()) !== null }
-    },
-    async saveKey(candidate) {
-      if (!candidate.trim()) return { ok: false, message: 'No key.', fix: 'Add key.' }
-      if (fake) {
-        fakeKey = true
-        return { ok: true }
-      }
-      await mkdir(dir, { recursive: true })
-      await writeFile(keyPath, safeStorage.encryptString(candidate.trim()))
-      return { ok: true }
-    },
-  }
-}
+import type { AccountState, AuthResult } from '../shared/contract.ts'
 
 export const DEFAULT_PROXY_URL = 'https://api.lectern.stegra05.com'
 const REQUEST_TIMEOUT_MS = 15_000
