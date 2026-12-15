@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Privacy Policy | Lectern</title>
-  <meta name="description" content="How Lectern handles your PDFs, OpenAI API key, and Anki decks locally on your machine.">
+  <meta name="description" content="How Lectern handles your account, PDFs, hosted model requests, and Anki decks.">
   <link rel="icon" type="image/png" href="../assets/favicon.png">
   <link rel="stylesheet" href="../styles.css?v=1">
 </head>
@@ -31,22 +31,31 @@
       <h1>Privacy Policy</h1>
       <p>Effective date: 2026-12-15 · Contact: <a href="mailto:steffen.grabert@tum.de">steffen.grabert@tum.de</a></p>
 
-      <h2>Local-first by design</h2>
+      <h2>Local-first courses, hosted model proxy</h2>
       <p>
-        Lectern runs completely on your own computer. There are no Lectern user accounts, no telemetry SDKs, no crash upload services, and no Lectern backend servers storing your slides or decks.
+        Your course folders, PDFs, and generated Anki decks stay on your own computer. There are no telemetry SDKs, no crash upload services, and no ads. To generate flashcards without requiring students to manage an OpenAI billing account, Lectern v3.1 signs you in and routes AI requests through our proxy at <span class="code-inline">api.lectern.stegra05.com</span>.
       </p>
 
-      <h2>Your OpenAI API key</h2>
-      <p>
-        When you save an OpenAI API key in Lectern, it is encrypted using your operating system's credential store via Electron <span class="code-inline">safeStorage</span> (macOS Keychain, Windows DPAPI, or Linux libsecret) inside your local application data directory. Lectern only sends that key directly to <span class="code-inline">api.openai.com</span> when validating the key or building cards you initiated.
-      </p>
+      <h2>Your account and session</h2>
+      <ul>
+        <li><strong>What we store:</strong> Your email address, session tokens, pilot invite identifier, and your credit allowance balance in an EU-located database (Cloudflare D1, Western Europe).</li>
+        <li><strong>No IP storage:</strong> Sign-in requests strip client IP headers so session records do not store your IP address.</li>
+        <li><strong>Local token storage:</strong> Your session token is encrypted on your computer using your operating system's credential store via Electron <span class="code-inline">safeStorage</span> (macOS Keychain, Windows DPAPI, or Linux libsecret).</li>
+      </ul>
 
-      <h2>Your PDFs and generated decks</h2>
+      <h2>Your PDFs, AI requests, and retention</h2>
       <ul>
         <li><strong>Disk storage:</strong> Course folders, generated cards (<span class="code-inline">cards.yaml</span>), run logs, and slide renders stay in plain files on your own drive.</li>
-        <li><strong>AI processing:</strong> Slide text, rendered slide images, and past exam PDFs are transmitted directly from your computer to OpenAI under your own API key so the model can extract concepts and write flashcards. OpenAI's API data handling policy governs API requests made with your key.</li>
+        <li><strong>Zero-body proxy logging:</strong> Slide text, slide images, past exam PDFs, prompts, and model replies pass through <span class="code-inline">api.lectern.stegra05.com</span> to OpenAI without being stored or logged on our server.</li>
+        <li><strong>Usage metadata:</strong> For credit metering and abuse prevention, the server records only request timestamps, endpoint name, model ID, token counts, credit cost, and HTTP status. These usage rows are automatically deleted after 90 days.</li>
+        <li><strong>OpenAI processing:</strong> Requests are forwarded to OpenAI (US subprocessor) with <span class="code-inline">store: false</span> and uploaded slide images expire after 1 hour (<span class="code-inline">3600</span> seconds). OpenAI does not train on API traffic and retains transient abuse logs for up to 30 days under its API data handling policy.</li>
         <li><strong>Anki sync:</strong> Cards and source slide images are sent strictly over localhost to AnkiConnect at <span class="code-inline">http://127.0.0.1:8765</span>.</li>
       </ul>
+
+      <h2>Deleting your account</h2>
+      <p>
+        You can delete your account at any time from Settings inside the Lectern app, or by emailing <a href="mailto:steffen.grabert@tum.de">steffen.grabert@tum.de</a>. Account deletion permanently removes your email, active sessions, credit record, verification codes, and usage metadata from our database.
+      </p>
 
       <h2>This website</h2>
       <p>
