@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.19.0 (2026-12-15)
+
+### Changed
+
+- **Final v2 bridge release.** Adds an in-app notice pointing to Lectern 3 at [lectern.stegra05.com](https://lectern.stegra05.com/), a full rewrite with multi-lecture courses, past-exam prioritization, and a signed, notarised macOS app. Installing Lectern 3 replaces `Lectern.app` and keeps your existing Anki decks untouched.
+
 ## 2.18.0 (2026-11-14)
 
 ### Added

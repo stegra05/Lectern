@@ -9,6 +9,7 @@ import { SettingsSheet } from './components/SettingsSheet'
 import { TitleBar } from './components/TitleBar'
 import { Toasts } from './components/Toasts'
 import { UpdatePill } from './components/UpdatePill'
+import { V3Banner } from './components/V3Banner'
 import { useLectern } from './state/store'
 
 export default function App() {
@@ -78,6 +79,7 @@ export default function App() {
   return (
     <div className="relative flex h-full flex-col overflow-hidden">
       <TitleBar />
+      <V3Banner />
       {view === 'home' ? <HomeView /> : <SessionView />}
 
       {dragging && (
