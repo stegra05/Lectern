@@ -17,18 +17,19 @@ The Lectern v3 desktop app: an Electron shell around `@lectern/engine`. Design: 
 | Installer for this computer into `dist/` (see CONTRIBUTING.md, Releases)                              | `pnpm --filter @lectern/app package`              |
 
 Environment: `LECTERN_FAKE=1` (offline models), `LECTERN_FAKE_DELAY=<ms>` (each offline call
-takes that long), `LECTERN_COURSES=<dir>` (where courses live), `LECTERN_DATA=<dir>` (settings
-and the sealed key), `OPENAI_API_KEY` (wins over the stored key).
+takes that long), `LECTERN_FAKE_CREDITS=<n>` (starting fake credits, default 500),
+`LECTERN_PROXY_URL=<url>` (override hosted proxy URL), `LECTERN_COURSES=<dir>` (where courses
+live), `LECTERN_DATA=<dir>` (settings and the sealed session token).
 
 ## How it is built
 
 The interface talks to the engine only through the engine's one boundary: commands in, events
 out, plain JSON, with the engine's own types (`src/shared/contract.ts`). The engine runs in the
-main process. The shell adds only what an engine cannot do: the window, the sealed API key.
+main process. The shell adds only what an engine cannot do: the window, the hosted account session.
 
 ```
 src/shared/contract.ts     the engine's commands and events, the shapes the screens read, the bridge
-src/main/                  window, the channel for commands and events, engine ports, settings and key
+src/main/                  window, the channel for commands and events, engine ports, hosted account session
 src/preload/               window.lectern
 src/renderer/src/
   store.ts                 the one store, and the only file that calls window.lectern.run
@@ -37,9 +38,9 @@ src/renderer/src/
   ui/                      title bar, icons, the few shared controls
   map/                     the course track and a lecture as rings, pure layouts with tests
   course/                  the frame inside a course: bottom bar, side panel and its contents
-  screens/                 first run, courses, settings
+  screens/                 first run (Email OTP sign-in), courses, settings (account & credits)
   cards/                   a card rendered through the real Anki templates
-e2e/                       the Playwright test and the walk that takes the pictures
+e2e/                       the Playwright tests and the walk that takes the pictures
 ```
 
 ## Rules for changes

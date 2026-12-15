@@ -3,7 +3,7 @@ import { chmod, cp, mkdir, mkdtemp, readFile, readdir, writeFile } from 'node:fs
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { lecture, writeCourse } from './course-fixture.ts'
-import { launch } from './launch.ts'
+import { launch, signIn } from './launch.ts'
 import { LECTURES, makePdf } from './pdf.ts'
 
 /**
@@ -68,8 +68,7 @@ test('pictures of course cards of every length', async () => {
   }
   const { app, page } = await launch({ courses })
   try {
-    await page.getByPlaceholder('sk-...').fill('sk-offline')
-    await page.getByRole('button', { name: 'Continue' }).click()
+    await signIn(page)
     await expect(page.locator('.course-card')).toHaveCount(5)
     await shoot(page, '02-courses-lengths-1100x720')
     await app.evaluate(({ BrowserWindow }) =>
@@ -102,8 +101,7 @@ test('pictures of every base screen', async () => {
     // The small track at the top draws itself once.
     await page.waitForTimeout(2000)
     await shoot(page, '01-first-run')
-    await page.getByPlaceholder('sk-...').fill('sk-offline')
-    await page.getByRole('button', { name: 'Continue' }).click()
+    await signIn(page)
     await expect(page.getByRole('button', { name: 'New course' }).first()).toBeVisible()
 
     if (real) {
@@ -133,7 +131,7 @@ test('pictures of every base screen', async () => {
       await shoot(page, '10-concept-cards')
 
       await page.getByRole('button', { name: 'Settings' }).click()
-      await expect(page.getByRole('heading', { name: 'Your OpenAI key' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Your account' })).toBeVisible()
       await shoot(page, '11-settings')
       await page.getByRole('button', { name: 'Entrepreneurship', exact: true }).click()
       await page.getByRole('button', { name: 'Courses' }).click()
@@ -174,7 +172,7 @@ test('pictures of every base screen', async () => {
 
     await page.getByRole('button', { name: 'a top grade' }).click()
     await expect(page.getByRole('region', { name: 'Status' })).toContainText(
-      /About [\d,]+ (cents|€)|Under 5 cents|No cost/,
+      /About \d+ credits?|Under 5 credits|No credits/,
       {
         timeout: 60_000,
       },
@@ -206,8 +204,7 @@ test('picture of a formula card in the side panel', async () => {
   await mkdir(out!, { recursive: true })
   const { app, page } = await launch()
   try {
-    await page.getByPlaceholder('sk-...').fill('sk-offline')
-    await page.getByRole('button', { name: 'Continue' }).click()
+    await signIn(page)
     await page.getByRole('button', { name: 'New course' }).click()
     await page.getByLabel('Name of the new course').fill('Entrepreneurship')
     await page.keyboard.press('Enter')
@@ -249,8 +246,7 @@ test('pictures of a course folder added whole', async () => {
   const { app, page } = await launch({ delayMs: 4000 })
 
   try {
-    await page.getByPlaceholder('sk-...').fill('sk-offline')
-    await page.getByRole('button', { name: 'Continue' }).click()
+    await signIn(page)
     await page.getByRole('button', { name: 'New course' }).first().click()
     await page.getByLabel('Name of the new course').fill('Entrepreneurship')
     await page.keyboard.press('Enter')
@@ -290,8 +286,7 @@ test('pictures of the details with the goal and deleting the course', async () =
   await mkdir(out!, { recursive: true })
   const { app, page } = await launch()
   try {
-    await page.getByPlaceholder('sk-...').fill('sk-offline')
-    await page.getByRole('button', { name: 'Continue' }).click()
+    await signIn(page)
     await page.getByRole('button', { name: 'New course' }).click()
     await page.getByLabel('Name of the new course').fill('Entrepreneurship')
     await page.keyboard.press('Enter')
@@ -323,8 +318,7 @@ test('the rings in awkward cases', async () => {
   ])
   const { app, page } = await launch({ courses })
   try {
-    await page.getByPlaceholder('sk-...').fill('sk-offline')
-    await page.getByRole('button', { name: 'Continue' }).click()
+    await signIn(page)
     await page.locator('.course-card').first().click()
 
     await page.getByRole('button', { name: /Open lecture 01/ }).click()
@@ -358,8 +352,7 @@ test('a build that failed while the student was on the list', async () => {
   await writeFile(join(folder, 'slides', '01.pdf'), await makePdf([['Lecture'], ['Slide']]))
   const { app, page } = await launch({ courses, delayMs: 400 })
   try {
-    await page.getByPlaceholder('sk-...').fill('sk-offline')
-    await page.getByRole('button', { name: 'Continue' }).click()
+    await signIn(page)
     await page.locator('.course-card').first().click()
     await expect(page.getByRole('button', { name: 'Make my cards' })).toBeVisible()
     await chmod(folder, 0o555)
@@ -377,20 +370,21 @@ test('a build that failed while the student was on the list', async () => {
   }
 })
 
-test('a key that cannot be stored, on first run', async () => {
+test('sign-in failure on first run', async () => {
   await mkdir(out!, { recursive: true })
   const { app, page } = await launch()
   try {
     await app.evaluate(({ ipcMain }) => {
-      ipcMain.removeHandler('key:save')
-      ipcMain.handle('key:save', () => {
-        throw new Error('ENOSPC')
-      })
+      ipcMain.removeHandler('auth:verify-code')
+      ipcMain.handle('auth:verify-code', () => ({
+        ok: false,
+        message: 'Lectern could not store your sign-in on this computer.',
+        fix: 'Unlock your system keychain, then sign in again.',
+      }))
     })
-    await page.getByPlaceholder('sk-...').fill('sk-offline')
-    await page.getByRole('button', { name: 'Continue' }).click()
-    await expect(page.getByRole('alert')).toContainText('could not store the key')
-    await expect(page.getByPlaceholder('sk-...')).toBeEditable()
+    await signIn(page)
+    await expect(page.getByRole('alert')).toContainText('could not store your sign-in')
+    await expect(page.getByLabel('6-digit code')).toBeEditable()
     await shoot(page, 'key-not-stored-first-run', ['light'])
   } finally {
     await app.close()
