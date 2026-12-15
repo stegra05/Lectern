@@ -76,16 +76,12 @@ jobs:
             notes="Lectern v3 prerelease build. macOS installers are signed and notarised when Apple Developer secrets are configured; Windows installers are unsigned."
           else
             flags=(--draft)
-            notes=$(cat <<EOF
-**Download Lectern ${GITHUB_REF_NAME}**
-
-- **macOS (Apple Silicon and Intel, signed and notarised):** [Lectern-macOS.dmg](${base}/Lectern-macOS.dmg) or \`brew install --cask stegra05/tap/lectern\`
-- **Windows (x64, unsigned):** Installer \`.exe\` attached below (SmartScreen: click "More info" then "Run anyway").
-- **Linux (x64):** \`.AppImage\` attached below.
-
-Website, privacy policy, and setup guide: https://lectern.stegra05.com/
-EOF
-)
+            notes=$(printf '%s\n\n%s\n%s\n%s\n\n%s' \
+              "**Download Lectern ${GITHUB_REF_NAME}**" \
+              "- **macOS (Apple Silicon and Intel, signed and notarised):** [Lectern-macOS.dmg](${base}/Lectern-macOS.dmg) or \`brew install --cask stegra05/tap/lectern\`" \
+              "- **Windows (x64, unsigned):** Installer \`.exe\` attached below (SmartScreen: click \"More info\" then \"Run anyway\")." \
+              "- **Linux (x64):** \`.AppImage\` attached below." \
+              "Website, privacy policy, and setup guide: https://lectern.stegra05.com/")
           fi
           gh release create "$GITHUB_REF_NAME" installers/* \
             --repo "$GITHUB_REPOSITORY" "${flags[@]}" --verify-tag \
