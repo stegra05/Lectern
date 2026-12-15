@@ -15,6 +15,7 @@ export interface EngineOptions {
   fake: boolean
   fakeDelayMs: number
   notesFile: string
+  ankiUrl?: string
 }
 
 const offlineAnki = memoryAnki()
@@ -46,10 +47,11 @@ export function engineFor({
   fake,
   fakeDelayMs,
   notesFile,
+  ankiUrl,
 }: EngineOptions): Engine {
   return createEngine({
     store: nodeStore(courses),
-    anki: fake ? writingNotes(offlineAnki, notesFile) : ankiConnect(),
+    anki: fake ? writingNotes(offlineAnki, notesFile) : ankiConnect(ankiUrl),
     templates: nodeTemplates(templates),
     pdf: pdfjsReader,
     model: fake ? offlineModel(fakeDelayMs) : openaiModel(undefined, { apiKey: key ?? undefined }),

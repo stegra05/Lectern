@@ -95,6 +95,7 @@ ipcMain.handle('engine:run', async (event, id: number, command: unknown) => {
     fake,
     fakeDelayMs,
     notesFile: join(app.getPath('userData'), 'anki-notes.json'),
+    ankiUrl: env.LECTERN_ANKI_URL,
   })
   let sent = 0
   const stop = new AbortController()
