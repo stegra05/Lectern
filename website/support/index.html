@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support | Lectern</title>
+  <meta name="description" content="Setup instructions, AnkiConnect installation, v2-to-v3 upgrades, and troubleshooting for Lectern.">
+  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <link rel="stylesheet" href="../styles.css?v=1">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="../">
+        <img src="../assets/lectern-light.svg" alt="Lectern icon" width="28" height="28">
+        <span>Lectern</span>
+      </a>
+      <nav class="nav" aria-label="Primary navigation">
+        <a href="../#cards">Sample cards</a>
+        <a href="../#how-it-works">How it works</a>
+        <a href="../#compare">Compare</a>
+        <a href="../privacy/">Privacy</a>
+        <a href="./" aria-current="page">Support</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="../#download">Download v3</a>
+    </div>
+  </header>
+
+  <main class="prose-wrap">
+    <article class="prose-card">
+      <h1>Support &amp; Setup</h1>
+      <p>Questions or bug reports: open an issue on <a href="https://github.com/stegra05/Lectern/issues">GitHub</a> or email <a href="mailto:steffen.grabert@tum.de">steffen.grabert@tum.de</a>.</p>
+
+      <h2>1. Setting up AnkiConnect</h2>
+      <ul>
+        <li>Install <strong>Anki Desktop</strong> (24.06 or newer recommended) from <a href="https://apps.ankiweb.net/">apps.ankiweb.net</a>.</li>
+        <li>Open Anki, go to <strong>Tools &gt; Add-ons &gt; Get Add-ons...</strong>, paste code <span class="code-inline">2055492159</span>, and click OK.</li>
+        <li>Restart Anki and keep it open in the background whenever you click <strong>Send to Anki</strong> in Lectern.</li>
+      </ul>
+
+      <h2>2. Adding your OpenAI API key</h2>
+      <p>
+        Create a key in your <a href="https://platform.openai.com/api-keys">OpenAI API dashboard</a> (billing separate from ChatGPT Plus). Lectern displays the estimated course cost upfront, enforces a hard cap at three times the estimate, and saves every finished lecture on disk immediately so an interrupted run never re-bills completed lectures.
+      </p>
+
+      <h2>3. Upgrading from Lectern v2</h2>
+      <p>
+        Lectern v3 is a full architecture rewrite supporting multi-lecture courses, past-exam prioritization, incremental Anki sends, and a notarised macOS bundle. Download the v3 installer or run <span class="code-inline">brew upgrade --cask stegra05/tap/lectern</span> to replace <span class="code-inline">Lectern.app</span>. All decks you previously sent to Anki remain untouched.
+      </p>
+
+      <h2>4. Windows SmartScreen warning</h2>
+      <p>
+        macOS builds are signed and notarised with Apple Developer ID. Windows binaries are currently unsigned while v3 launches, so Windows Defender SmartScreen may show "Windows protected your PC". Click <strong>More info</strong> and then <strong>Run anyway</strong> to install.
+      </p>
+
+      <h2>5. Wrongly classified PDF in course setup?</h2>
+      <p>
+        Open the <strong>Lecture files</strong> list in the setup panel before starting a build to move a PDF between Lectures and Past exams, take a file out of the course, or promote a file listed under <strong>Left out</strong>.
+      </p>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>Lectern · MIT License · Steffen Grabert</span>
+      <div class="footer-links">
+        <a href="../">Home</a>
+        <a href="../privacy/">Privacy</a>
+        <a href="https://github.com/stegra05/Lectern">GitHub</a>
+        <a href="mailto:steffen.grabert@tum.de">steffen.grabert@tum.de</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

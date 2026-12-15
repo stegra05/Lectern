@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://lectern.stegra05.com/sitemap.xml
