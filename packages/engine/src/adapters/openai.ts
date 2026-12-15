@@ -30,7 +30,7 @@ const PRICES: Record<
 const LONG_FROM = 272_000
 const QUESTIONS_PER_REQUEST = 400
 const RETRIES = 6
-const FILE_SECONDS = 86_400
+const FILE_SECONDS = 3_600
 const PICTURE_TOKENS = 750
 const REPLY_TOKENS = 1000
 
@@ -38,6 +38,7 @@ export interface OpenAIOptions {
   apiKey?: string
   baseURL?: string
   maxRetries?: number
+  hosted?: boolean
 }
 
 const picture = (image: SlideImage) => ({
@@ -68,6 +69,7 @@ function shared<P extends ReturnType<typeof picture> | ReturnType<typeof uploade
 }
 
 export function openaiModel(model = LUNA, options: OpenAIOptions = {}): ModelPort {
+  const { hosted = false, ...clientOptions } = options
   const price = PRICES[model]
   if (!price) {
     throw new EngineError(
@@ -101,14 +103,14 @@ export function openaiModel(model = LUNA, options: OpenAIOptions = {}): ModelPor
     model,
     price,
     async complete(request) {
-      const openai = (client ??= new OpenAI({ maxRetries: RETRIES, ...options }))
+      const openai = (client ??= new OpenAI({ maxRetries: RETRIES, ...clientOptions }))
       const pictures = await Promise.all(
         request.images.map(async (image) => ({
           slide: image.slide,
           part: uploaded(await fileOf(openai, image)),
         })),
       ).catch((error: unknown) => {
-        throw explain(error)
+        throw explain(error, hosted)
       })
       const pictureCount = request.images.length + (request.shown?.length ?? 0)
       const estimate =
@@ -142,7 +144,7 @@ export function openaiModel(model = LUNA, options: OpenAIOptions = {}): ModelPor
           })
           .withResponse()
           .catch((error: unknown) => {
-            throw explain(error)
+            throw explain(error, hosted)
           })
         const limit = Number(response.headers.get('x-ratelimit-limit-tokens') ?? Infinity)
         const used = (data.usage?.input_tokens ?? 0) + (data.usage?.output_tokens ?? 0)
@@ -199,6 +201,7 @@ export function openaiModel(model = LUNA, options: OpenAIOptions = {}): ModelPor
 }
 
 export function openaiDecisions(options: OpenAIOptions = {}): DecisionsPort {
+  const { hosted = false, ...clientOptions } = options
   let client: OpenAI | undefined
   return {
     model: LUNA,
@@ -209,7 +212,7 @@ export function openaiDecisions(options: OpenAIOptions = {}): DecisionsPort {
           `A decision request carries ${request.images.length} pictures, more than the ${MAX_DECISION_IMAGES} the API takes.`,
         )
       }
-      client ??= new OpenAI({ maxRetries: RETRIES, ...options })
+      client ??= new OpenAI({ maxRetries: RETRIES, ...clientOptions })
       const content = shared(
         request.context,
         request.images.map((image) => ({ slide: image.slide, part: picture(image) })),
@@ -225,7 +228,7 @@ export function openaiDecisions(options: OpenAIOptions = {}): DecisionsPort {
               .map(toQuestion),
           })
           .catch((error: unknown) => {
-            throw explain(error)
+            throw explain(error, hosted)
           })
         const inputTokens = decision.usage.input_tokens
         request.onUsage({
@@ -270,13 +273,15 @@ function toQuestion(question: Question) {
   }
 }
 
-function explain(error: unknown): Error {
+function explain(error: unknown, hosted = false): Error {
   if (error instanceof OpenAI.AuthenticationError) {
-    return new ProviderError(
-      'OpenAI rejected the API key.',
-      'Check the key in OPENAI_API_KEY.',
-      'key',
-    )
+    return hosted
+      ? new ProviderError(
+          'Your Lectern sign-in is no longer active.',
+          'Sign in again in Settings, then build again.',
+          'auth',
+        )
+      : new ProviderError('OpenAI rejected the API key.', 'Check the key in OPENAI_API_KEY.', 'key')
   }
   if (error instanceof OpenAI.RateLimitError) {
     return error.code === 'insufficient_quota'
@@ -292,14 +297,34 @@ function explain(error: unknown): Error {
         )
   }
   if (error instanceof OpenAI.APIConnectionError) {
-    return new ProviderError(
-      'OpenAI could not be reached.',
-      'Check the internet connection and build again.',
-      'connection',
-    )
+    return hosted
+      ? new ProviderError(
+          'Lectern could not reach its server.',
+          'Check your internet connection and build again.',
+          'connection',
+        )
+      : new ProviderError(
+          'OpenAI could not be reached.',
+          'Check the internet connection and build again.',
+          'connection',
+        )
   }
   if (error instanceof OpenAI.APIError) {
     const status = Number(error.status)
+    if (status === 402 || error.code === 'insufficient_credits') {
+      return new ProviderError(
+        'You have no credits left in your Lectern allowance.',
+        'Ask Steffen for more pilot credits, then build again.',
+        'allowance',
+      )
+    }
+    if (status === 403 && error.code === 'account_suspended') {
+      return new ProviderError(
+        'This Lectern account is paused.',
+        'Contact steffen.grabert@tum.de for help.',
+        'allowance',
+      )
+    }
     if (status >= 400 && status < 500 && status !== 408 && status !== 409) {
       return new ProviderError(
         `OpenAI rejected the request: ${error.message}`,
@@ -308,7 +333,7 @@ function explain(error: unknown): Error {
       )
     }
     return new ProviderError(
-      `OpenAI answered with an error: ${error.message}`,
+      `${hosted ? 'The Lectern server' : 'OpenAI'} answered with an error: ${error.message}`,
       'Build again in a few minutes.',
       'server',
     )

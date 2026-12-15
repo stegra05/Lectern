@@ -172,7 +172,8 @@ function direct(ports: Ports): Engine {
 }
 
 export type { BuildCommand, Command, Emit, EstimateCommand, Event } from './commands.ts'
-export { EngineError, type Unreadable } from './errors.ts'
+export { CREDITS_PER_USD, shownCredits, usdToCredits } from './cost.ts'
+export { EngineError, ProviderError, type Unreadable } from './errors.ts'
 export type * from './ports.ts'
 export type { Card, ShownCard } from './cards/model.ts'
 export type { Problem, Slots } from './cards/slots.ts'

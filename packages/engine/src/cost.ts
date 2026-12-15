@@ -7,6 +7,8 @@ export const CAP_MULTIPLE = 3
 export const CAP_FLOOR_USD = 0.25
 export const LOW_TEXT_CHARS = 100
 export const EUR_PER_USD = 0.9
+export const CREDITS_PER_EUR = 100
+export const CREDITS_PER_USD = EUR_PER_USD * CREDITS_PER_EUR
 
 const TOKENS = {
   perChar: 0.25,
@@ -46,6 +48,7 @@ export interface Estimate {
   cards: number
   costUsd: number
   costEur: number
+  credits: number
   capUsd: number
 }
 
@@ -92,6 +95,15 @@ export function shownEuros(costUsd: number): number {
   if (cents <= 0) return 0
   const step = cents <= 50 ? 5 : cents <= 100 ? 10 : 50
   return (Math.ceil(cents / step - 1e-9) * step) / 100
+}
+
+export function shownCredits(costUsd: number): number {
+  return Math.round(shownEuros(costUsd) * CREDITS_PER_EUR)
+}
+
+export function usdToCredits(costUsd: number): number {
+  if (costUsd <= 0) return 0
+  return Math.ceil(costUsd * CREDITS_PER_USD)
 }
 
 export function estimate(
@@ -157,6 +169,7 @@ export function estimate(
     cards,
     costUsd,
     costEur: shownEuros(costUsd),
+    credits: shownCredits(costUsd),
     capUsd: Math.max(CAP_MULTIPLE * costUsd, CAP_FLOOR_USD),
   }
 }

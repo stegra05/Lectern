@@ -210,3 +210,98 @@ describe('the OpenAI decision model', () => {
     expect(answers).toHaveLength(405)
   })
 })
+
+describe('hosted proxy mode in the OpenAI adapters', () => {
+  it('maps 401, 402, 403 account_suspended, and connection errors to hosted ProviderErrors', async () => {
+    const authErr = await failure(
+      openaiModel(undefined, {
+        ...(await serving(401, { error: { code: 'invalid_session' } })),
+        hosted: true,
+      }),
+    )
+    expect(authErr).toMatchObject({
+      reason: 'auth',
+      message: 'Your Lectern sign-in is no longer active.',
+    })
+
+    const noCredits = await failure(
+      openaiModel(undefined, {
+        ...(await serving(402, {
+          error: { code: 'insufficient_credits', message: 'No credits left.' },
+        })),
+        hosted: true,
+      }),
+    )
+    expect(noCredits).toMatchObject({
+      reason: 'allowance',
+      message: 'You have no credits left in your Lectern allowance.',
+    })
+
+    const suspended = await failure(
+      openaiModel(undefined, {
+        ...(await serving(403, { error: { code: 'account_suspended', message: 'Paused.' } })),
+        hosted: true,
+      }),
+    )
+    expect(suspended).toMatchObject({
+      reason: 'allowance',
+      message: 'This Lectern account is paused.',
+    })
+
+    await expect(
+      openaiModel(undefined, { ...nowhere, hosted: true }).complete(request),
+    ).rejects.toMatchObject({
+      reason: 'connection',
+      message: 'Lectern could not reach its server.',
+    })
+  })
+
+  it('uploads slide images with a 1-hour expiry (3600s)', async () => {
+    let seenBody = ''
+    const server = createServer((req, res) => {
+      const chunks: Buffer[] = []
+      req.on('data', (c: Buffer) => chunks.push(c))
+      req.on('end', () => {
+        const body = Buffer.concat(chunks).toString('utf8')
+        if (req.url?.endsWith('/files')) {
+          seenBody = body
+          res.writeHead(200, { 'content-type': 'application/json' })
+          res.end(JSON.stringify({ id: 'file_1' }))
+          return
+        }
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(
+          JSON.stringify(
+            reply({
+              output: [
+                {
+                  type: 'message',
+                  id: 'msg_1',
+                  role: 'assistant',
+                  status: 'completed',
+                  content: [{ type: 'output_text', text: '{}' }],
+                },
+              ],
+              output_text: '{}',
+            }),
+          ),
+        )
+      })
+    })
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
+    servers.push(server)
+
+    const model = openaiModel(undefined, {
+      apiKey: 'tok',
+      baseURL: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+      maxRetries: 0,
+      hosted: true,
+    })
+    await model.complete({
+      ...request,
+      images: [{ slide: 1, png: Buffer.from('png').toString('base64') }],
+    })
+    expect(seenBody).toContain('3600')
+    expect(seenBody).not.toContain('86400')
+  })
+})
