@@ -12,6 +12,7 @@ export default tseslint.config(
     ignores: [
       '**/dist',
       '**/out',
+      '**/.cloudflare',
       'node_modules',
       'design',
       'eval-results',

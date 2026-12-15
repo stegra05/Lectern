@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build": "esbuild src/index.ts --bundle --minify --format=esm --platform=browser --target=es2023 --conditions=workerd --main-fields=browser,module,main --outfile=dist/worker.js --external:node:* --external:cloudflare:*",
+    "build": "cf build",
+    "deploy": "cf deploy",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "admin": "node scripts/admin.mjs"
@@ -16,10 +17,12 @@
   },
   "devDependencies": {
     "@cloudflare/config": "^1.1.1",
+    "@cloudflare/vite-plugin": "^2.0.3",
     "@cloudflare/workers-types": "^4.20260401.0",
     "@types/node": "^26.0.1",
-    "esbuild": "^0.25.0",
+    "cf": "^1.1.0",
     "typescript": "~5.8.3",
+    "vite": "^7.3.6",
     "vitest": "^3.2.0"
   }
 }

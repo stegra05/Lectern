@@ -5,3 +5,4 @@ allowBuilds:
   # Squirrel.Windows only; the Windows installer is NSIS.
   electron-winstaller: false
   esbuild: true
+  workerd: true
