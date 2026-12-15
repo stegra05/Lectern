@@ -1,95 +1,95 @@
-# Contributing to Lectern
+# Working on Lectern v3
 
-Thanks for your interest! Lectern is a small, focused codebase (~6k LOC including
-tests). Bug reports, card-quality feedback, and PRs are all welcome.
+## Setup
 
-## Before you start
+Node 22 or newer and pnpm 11. `pnpm install` also points git at `.githooks/`, whose pre-commit
+hook checks staged package files with Prettier and ESLint.
 
-Fixes and small improvements: open the PR directly.
+| Command                                                       | Does                                                         |
+| ------------------------------------------------------------- | ------------------------------------------------------------ |
+| `pnpm check`                                                  | lint, format check, typecheck and unit tests, all packages   |
+| `pnpm test:e2e`                                               | builds the app and drives it with Playwright, offline        |
+| `pnpm --filter @lectern/app package`                          | an installer for this computer in `packages/app/dist`        |
+| `pnpm format`                                                 | Prettier over `packages/`                                    |
+| `LECTERN_FAKE=1 pnpm --filter @lectern/app start`             | the app on offline models and an Anki in memory              |
+| `pnpm --filter @lectern/engine cli <command> <course folder>` | the engine from a command line (`estimate`, `build`, `send`) |
 
-Anything bigger (a new view, a new workflow, a change to how cards are made):
-open a [feature spec](https://github.com/stegra05/Lectern/issues/new?template=feature_spec.yml)
-first, so we can agree on the shape before you spend an evening on it. Then
-send one feature per PR. Two small PRs get reviewed and merged faster than
-one large one, and a part that needs rework does not hold up the rest.
+`cli build` spends money on the OpenAI account of `OPENAI_API_KEY`. Every test runs on the
+offline models; live tests run only with `LECTERN_LIVE=1`.
 
-## Dev setup
+### Headless scratch-Anki verification
 
-Prerequisites: [Node 22+](https://nodejs.org), [pnpm](https://pnpm.io),
-[Rust](https://rustup.rs) (for the Tauri shell), and the
-[Tauri 2 system dependencies](https://tauri.app/start/prerequisites/) for your platform.
-
-```sh
-pnpm install
-pnpm tauri dev        # full desktop app
-pnpm dev              # browser-only mode (UI work, no keychain/native dialogs)
-```
-
-Browser mode falls back gracefully where Tauri APIs are unavailable
-(`src/lib/platform.ts`), and exposes the Zustand store as `window.__lectern`
-for debugging and UI automation.
-
-## Checks
+To verify real AnkiConnect delivery (`Lectern Q&A` and `Lectern Cloze v3` note types, subdeck
+creation, slide media storage, incremental sends, and in-place card edits) against an isolated
+headless Anki profile (`aqt==26.9.4` via `uv`, never touching your real Anki profile or port `8765`):
 
 ```sh
-pnpm typecheck        # tsc --noEmit
-pnpm test             # vitest (offline; live API tests are skipped by default)
-pnpm lint             # eslint (typescript-eslint type-aware + react-hooks)
-pnpm format           # prettier (no semis, single quotes, printWidth 100)
-pnpm format:check     # prettier check only (what CI runs)
+scripts/scratch-anki-smoke.sh
 ```
 
-CI runs lint, format check, tests, the production build, and `cargo fmt`/`clippy`
-on every PR. For UI changes, checking them in browser mode (`pnpm dev`) is
-enough; we test the desktop build before release. A pre-commit hook (installed
-automatically by `pnpm install` via the `prepare` script, see `.githooks/`)
-checks formatting and lint on exactly the staged files; bypass a single commit
-with `git commit -n`.
+Set `ANKI_CONNECT_DIR` if AnkiConnect (`2055492159`) lives outside the default macOS Anki add-on
+folder, and `ANKI_SMOKE_PORT` (default `8766`) to override the temporary AnkiConnect port.
 
-## Code layout
+## Releases
 
-```
-src/engine/    the pipeline (pure TS, no UI imports)
-src/state/     one Zustand store; pipeline events land as direct state writes
-src/components/  React views
-src-tauri/     thin Rust shell: keychain, CORS-free fetch, dialogs
+`pnpm --filter @lectern/app package` builds an installer for this computer into
+`packages/app/dist` (add `--mac --arm64`, `--win` or `--linux` to pick). A tag that starts with
+`v3.` on a `v3` commit builds the macOS, Windows and Linux installers in CI and puts them in a
+draft prerelease named after the tag, which also sets the version:
+
+```sh
+git tag v3.0.0-alpha.1 && git push origin v3.0.0-alpha.1
 ```
 
-Design rules for UI work: colors, type sizes, radii, and shadows come from the
-tokens in `src/index.css`; no hex or `rgb()` colors, no Tailwind default palette
-(`sky-500`, `gray-400`, ...), no arbitrary `text-[..px]` or ad-hoc shadows. If no
-token fits, add one to the `@theme` block rather than a one-off value. Sans
-(Schibsted Grotesk) is for controls, serif (Source Serif 4) for study content,
-mono (IBM Plex Mono) for metadata/provenance.
+v2 releases are `v2.x` tags on `main`. A tag runs the workflows of the commit it points at, so a
+`v3.` tag on a `v3` commit runs only this one, and the draft is marked a prerelease so v2 stays
+the latest download. When the Apple Developer secrets (`CSC_LINK`, `CSC_KEY_PASSWORD`,
+`APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`) are configured in repository secrets,
+CI signs and notarises the macOS installer (`Lectern-macOS.dmg`); otherwise it falls back to an
+ad-hoc macOS build. Windows installers are unsigned for now.
 
-## Writing for users
+## Issues and the board
 
-Every string a student can see (labels, toasts, banners, the activity log,
-exported Markdown) follows the same voice:
+Work is planned as issues on the [roadmap board](https://github.com/users/stegra05/projects/3),
+one per piece of work, filed with the Task form ("What and why", "Done when"). Each issue has a
+type (Feature, Quality, Verify, Decision, Chore, Bug), an Area, a Size, and a milestone for the
+release it ships in; issues in the current release also get a Priority. `costs money` marks work
+that spends money, and "blocked by" links show what has to come first. New issues join the board
+in Backlog by themselves. `.claude/skills/roadmap/board.sh` reads and edits the board from the
+command line, and `.claude/skills/roadmap/SKILL.md` describes the whole system.
 
-- **Name the fix.** An error says what happened and what to do next, in that
-  order. "Claude rejected the API key. Check it in Settings." beats
-  "Request failed (403)."
-- **Speak the student's language, not the engine's.** No tools, rounds, gates,
-  ledgers, slugs or HTTP codes. Say "Gemini", "Claude", "Anki", "cards", "the
-  lecture".
-- **Say it once.** If the banner explains it, the toast doesn't repeat it.
-- **Real plurals.** Use `count(n, 'card')` from `src/engine/plural.ts`, never
-  "card(s)".
-- **No em-dashes.** Use a period, a comma, a colon or a `·` separator.
-- **Sentence case, no exclamation marks.**
+## Pull requests
 
-`src/houseRules.test.ts` enforces the plural and em-dash rules on every string
-literal, template and JSX text under `src/` (prompt text for the model in
-`engine/prompts.ts` is exempt), and the design-token rules above on the UI.
+Every change reaches `v3` through a pull request, and CI must pass: lint, format, typecheck and
+unit tests, plus the app's end-to-end test. CI scopes those checks to what changed: non-code
+changes skip code jobs, app-only changes skip engine checks, engine-only changes run
+`course.spec.ts` as a smoke end-to-end check only when engine code used by the app changes, and
+`workflow_dispatch` runs the full suite. The pull request description names the issue it finishes
+with "Closes #N". The issue then closes, and moves to Done, when the pull request merges into `v3`.
 
-## Commits
+A pull request does one thing and stays under 1,000 changed lines, so it can be read in one
+sitting. Whole-file deletions and renames do not count against that. Work larger than that is
+a stack of pull requests, each on top of the one before, with GitHub's
+[stacked pull requests](https://github.com/github/gh-stack):
 
-Short conventional-style subjects (`feat:`, `fix:`, `refactor:`, `chore:`, `docs:`),
-imperative mood, ≤72 chars.
+```sh
+gh extension install github/gh-stack     # once
+gh stack init --base v3 engine-ranking   # first layer
+# commit
+gh stack add engine-ranking-tests        # next layer on top
+# commit
+gh stack submit                          # push every layer and open its PR
+gh stack rebase                          # after v3 or a lower layer moved
+```
 
-## Reporting bugs
+Review and merge from the bottom of the stack up.
 
-Use the bug report template. For generation-quality issues, include the model,
-the document type (slides vs. script), and, if you can share it, the source PDF
-or the page in question.
+Commit messages: `type(scope): what changed`, with types `feat`, `fix`, `docs`, `build`, `ci`,
+`chore`, `test`, `refactor` and scopes `engine`, `app`, `design`. A pull request that changes
+what is true in `docs/status.md` updates it, and one that changes a decision updates its RFD
+(`docs/README.md` says how to write one).
+
+## Writing
+
+Plain words in docs and interface copy, no em-dashes. Write what a thing does, not how clever
+it is.

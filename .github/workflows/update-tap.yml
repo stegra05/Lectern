@@ -1,9 +1,9 @@
 name: Update Homebrew tap
 
-# Rewrites Casks/lectern.rb in stegra05/homebrew-tap whenever a release is
-# published (drafts don't count — publishing is the manual review step).
-# Needs the TAP_GITHUB_TOKEN secret: a fine-grained PAT with contents:write
-# on stegra05/homebrew-tap.
+# Rewrites Casks/lectern.rb in stegra05/homebrew-tap whenever a stable release
+# is published (drafts and prereleases do not count; publishing a stable release
+# updates the tap). Needs the TAP_GITHUB_TOKEN secret: a fine-grained PAT with
+# contents:write on stegra05/homebrew-tap.
 
 on:
   release:
@@ -11,13 +11,14 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to bump the cask to (e.g. v2.13.0)"
+        description: 'Release tag to bump the cask to (e.g. v3.0.0)'
         required: true
 
 permissions: {}
 
 jobs:
   bump-cask:
+    if: ${{ github.event_name == 'workflow_dispatch' || !github.event.release.prerelease }}
     runs-on: ubuntu-latest
     steps:
       - name: Download the dmg and compute its checksum

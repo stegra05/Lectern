@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy | Lectern</title>
+  <meta name="description" content="How Lectern handles your PDFs, OpenAI API key, and Anki decks locally on your machine.">
+  <link rel="icon" type="image/png" href="../assets/favicon.png">
+  <link rel="stylesheet" href="../styles.css?v=1">
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="../">
+        <img src="../assets/lectern-light.svg" alt="Lectern icon" width="28" height="28">
+        <span>Lectern</span>
+      </a>
+      <nav class="nav" aria-label="Primary navigation">
+        <a href="../#cards">Sample cards</a>
+        <a href="../#how-it-works">How it works</a>
+        <a href="../#compare">Compare</a>
+        <a href="./" aria-current="page">Privacy</a>
+        <a href="../support/">Support</a>
+      </nav>
+      <a class="btn btn-primary btn-sm" href="../#download">Download v3</a>
+    </div>
+  </header>
+
+  <main class="prose-wrap">
+    <article class="prose-card">
+      <h1>Privacy Policy</h1>
+      <p>Effective date: 2026-12-15 · Contact: <a href="mailto:steffen.grabert@tum.de">steffen.grabert@tum.de</a></p>
+
+      <h2>Local-first by design</h2>
+      <p>
+        Lectern runs completely on your own computer. There are no Lectern user accounts, no telemetry SDKs, no crash upload services, and no Lectern backend servers storing your slides or decks.
+      </p>
+
+      <h2>Your OpenAI API key</h2>
+      <p>
+        When you save an OpenAI API key in Lectern, it is encrypted using your operating system's credential store via Electron <span class="code-inline">safeStorage</span> (macOS Keychain, Windows DPAPI, or Linux libsecret) inside your local application data directory. Lectern only sends that key directly to <span class="code-inline">api.openai.com</span> when validating the key or building cards you initiated.
+      </p>
+
+      <h2>Your PDFs and generated decks</h2>
+      <ul>
+        <li><strong>Disk storage:</strong> Course folders, generated cards (<span class="code-inline">cards.yaml</span>), run logs, and slide renders stay in plain files on your own drive.</li>
+        <li><strong>AI processing:</strong> Slide text, rendered slide images, and past exam PDFs are transmitted directly from your computer to OpenAI under your own API key so the model can extract concepts and write flashcards. OpenAI's API data handling policy governs API requests made with your key.</li>
+        <li><strong>Anki sync:</strong> Cards and source slide images are sent strictly over localhost to AnkiConnect at <span class="code-inline">http://127.0.0.1:8765</span>.</li>
+      </ul>
+
+      <h2>This website</h2>
+      <p>
+        <span class="code-inline">lectern.stegra05.com</span> serves static HTML, CSS, JavaScript, and image assets with zero cookies, zero advertising pixels, and zero analytics trackers. When your browser loads the page, it optionally checks GitHub's public Releases API (<span class="code-inline">api.github.com</span>) once to resolve the latest installer download links.
+      </p>
+    </article>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <span>Lectern · MIT License · Steffen Grabert</span>
+      <div class="footer-links">
+        <a href="../">Home</a>
+        <a href="../support/">Support</a>
+        <a href="https://github.com/stegra05/Lectern">GitHub</a>
+        <a href="mailto:steffen.grabert@tum.de">steffen.grabert@tum.de</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

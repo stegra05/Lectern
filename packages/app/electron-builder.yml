@@ -1,0 +1,30 @@
+# Installers for macOS, Windows and Linux: `pnpm --filter @lectern/app package`.
+# Signed and notarised on macOS when Apple Developer credentials are present; Windows stays unsigned.
+appId: com.steffengrabert.lectern
+productName: Lectern
+artifactName: Lectern-${version}-${os}-${arch}.${ext}
+directories:
+  output: dist
+  buildResources: resources
+files:
+  - out/**
+  - resources/icon.png
+# The note type files the engine installs in Anki (the four templates and the stylesheet). The
+# main process reads them from here when packaged (src/main/index.ts).
+extraResources:
+  - from: ../engine/anki
+    to: anki
+mac:
+  target: dmg
+  artifactName: Lectern-macOS.dmg
+  category: public.app-category.education
+  hardenedRuntime: true
+  gatekeeperAssess: false
+  entitlements: resources/entitlements.mac.plist
+  entitlementsInherit: resources/entitlements.mac.plist
+win:
+  target: nsis
+linux:
+  executableName: lectern
+  target: AppImage
+  category: Education

@@ -2,53 +2,450 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [v3]
   pull_request:
+  workflow_dispatch:
 
-# Supersede running checks when new commits land on the same ref (never
-# cancel main — its runs prime caches for PRs).
+permissions:
+  contents: read
+  pull-requests: read
+
+# A new push to the same branch or PR supersedes the running checks.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/v3' }}
 
 jobs:
-  frontend:
-    name: Lint, tests & build
+  changes:
+    name: Detect changes
+    runs-on: ubuntu-latest
+    outputs:
+      format_engine: ${{ steps.scope.outputs.format_engine }}
+      format_app: ${{ steps.scope.outputs.format_app }}
+      lint_root: ${{ steps.scope.outputs.lint_root }}
+      lint_engine: ${{ steps.scope.outputs.lint_engine }}
+      lint_app: ${{ steps.scope.outputs.lint_app }}
+      typecheck_engine: ${{ steps.scope.outputs.typecheck_engine }}
+      typecheck_app: ${{ steps.scope.outputs.typecheck_app }}
+      test_engine: ${{ steps.scope.outputs.test_engine }}
+      test_app: ${{ steps.scope.outputs.test_app }}
+      e2e: ${{ steps.scope.outputs.e2e }}
+      run_static: ${{ steps.scope.outputs.run_static }}
+      run_unit: ${{ steps.scope.outputs.run_unit }}
+    steps:
+      - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          node <<'EOF'
+          const { execFileSync } = require('node:child_process')
+          const { appendFileSync } = require('node:fs')
+
+          const event = process.env.EVENT_NAME
+          const repo = process.env.REPO
+          const prNumber = process.env.PR_NUMBER
+          const before = process.env.BEFORE
+          const after = process.env.AFTER
+
+          let all = false
+          let files = []
+
+          try {
+            if (event === 'pull_request' && prNumber) {
+              const raw = execFileSync(
+                'gh',
+                [
+                  'api',
+                  '--paginate',
+                  `repos/${repo}/pulls/${prNumber}/files`,
+                  '--jq',
+                  '.[] | {f: .filename, p: .previous_filename}',
+                ],
+                { encoding: 'utf8' },
+              )
+              const lines = raw.trim().split('\n').filter(Boolean)
+              if (lines.length >= 3000) {
+                all = true
+              } else {
+                for (const line of lines) {
+                  const entry = JSON.parse(line)
+                  if (entry.f) files.push(entry.f)
+                  if (entry.p) files.push(entry.p)
+                }
+              }
+            } else if (event === 'push') {
+              if (!before || /^0+$/.test(before) || !after) {
+                all = true
+              } else {
+                const raw = execFileSync(
+                  'gh',
+                  [
+                    'api',
+                    `repos/${repo}/compare/${before}...${after}`,
+                    '--jq',
+                    '{count: ((.files // []) | length), names: [(.files // [])[] | .filename, (.previous_filename // empty)]}',
+                  ],
+                  { encoding: 'utf8' },
+                )
+                const data = JSON.parse(raw)
+                if (data.count >= 300) {
+                  all = true
+                } else {
+                  files = data.names
+                }
+              }
+            } else {
+              all = true
+            }
+          } catch (err) {
+            console.log(`Changed file lookup fell back to full suite: ${err.message}`)
+            all = true
+          }
+
+          const out = {
+            format_engine: false,
+            format_app: false,
+            lint_root: false,
+            lint_engine: false,
+            lint_app: false,
+            typecheck_engine: false,
+            typecheck_app: false,
+            test_engine: false,
+            test_app: false,
+            e2e: 'none',
+          }
+
+          const fullSuiteFiles = new Set([
+            'package.json',
+            'pnpm-lock.yaml',
+            'pnpm-workspace.yaml',
+            '.github/workflows/ci.yml',
+          ])
+          const nonAppEngineSrc = new Set([
+            'packages/engine/src/cli.ts',
+            'packages/engine/src/adapters/openai.ts',
+            'packages/engine/src/adapters/ankiconnect.ts',
+            'packages/engine/src/adapters/pace.ts',
+            'packages/engine/src/adapters/fake.ts',
+          ])
+
+          const bumpE2e = (mode) => {
+            if (mode === 'full' || (mode === 'smoke' && out.e2e === 'none')) out.e2e = mode
+          }
+
+          if (all || files.some((f) => fullSuiteFiles.has(f))) {
+            for (const k of Object.keys(out)) {
+              if (k !== 'e2e') out[k] = true
+            }
+            out.e2e = 'full'
+          } else {
+            for (const f of files) {
+              // Format
+              if (f === '.prettierrc' || f === '.prettierignore') {
+                out.format_engine = true
+                out.format_app = true
+              }
+              if (f.startsWith('packages/engine/') && !f.startsWith('packages/engine/anki/')) {
+                out.format_engine = true
+              }
+              if (f.startsWith('packages/app/') && !f.startsWith('packages/app/resources/')) {
+                out.format_app = true
+              }
+
+              // Lint
+              if (f === 'eslint.config.js') {
+                out.lint_root = true
+                out.lint_engine = true
+                out.lint_app = true
+              }
+              if (/^[^/]+\.(ts|tsx|js|mjs|cjs)$/.test(f)) {
+                out.lint_root = true
+              }
+              if (
+                f.startsWith('packages/engine/') &&
+                (/\.(ts|tsx|js|mjs|cjs)$/.test(f) ||
+                  /^packages\/engine\/(package|tsconfig)\.json$/.test(f))
+              ) {
+                out.lint_engine = true
+              }
+              if (
+                f.startsWith('packages/app/') &&
+                (/\.(ts|tsx|js|mjs|cjs)$/.test(f) ||
+                  /^packages\/app\/(package|tsconfig)\.json$/.test(f))
+              ) {
+                out.lint_app = true
+              }
+              if (
+                (f.startsWith('packages/engine/src/') && /\.(ts|tsx|js|mjs|cjs)$/.test(f)) ||
+                f === 'packages/engine/package.json'
+              ) {
+                out.lint_app = true
+              }
+
+              // Typecheck
+              if (
+                /^packages\/engine\/(src|test|eval)\/.*\.(ts|tsx|json)$/.test(f) ||
+                /^packages\/engine\/(tsconfig|package)\.json$/.test(f) ||
+                f === 'packages/engine/vitest.config.ts'
+              ) {
+                out.typecheck_engine = true
+              }
+              if (
+                /^packages\/app\/(src|e2e)\/.*\.(ts|tsx|json)$/.test(f) ||
+                /^packages\/app\/(tsconfig|package)\.json$/.test(f) ||
+                /^packages\/app\/[^/]+\.config\.ts$/.test(f)
+              ) {
+                out.typecheck_app = true
+              }
+              if (
+                /^packages\/engine\/src\/.*\.(ts|tsx|json)$/.test(f) ||
+                f === 'packages/engine/package.json'
+              ) {
+                out.typecheck_app = true
+              }
+
+              // Unit tests
+              if (f.startsWith('packages/engine/') && !f.endsWith('.md')) {
+                out.test_engine = true
+              }
+              if (f.startsWith('packages/app/src/') && !/\.(css|md)$/.test(f)) {
+                out.test_app = true
+              }
+              if (/^packages\/app\/(vitest\.config\.ts|package\.json|tsconfig\.json)$/.test(f)) {
+                out.test_app = true
+              }
+
+              // E2E
+              if (
+                (f.startsWith('packages/app/src/') && !/\.test\.(ts|tsx)$/.test(f) && !f.endsWith('.md')) ||
+                (f.startsWith('packages/app/e2e/') && !/^packages\/app\/e2e\/shots[^/]*\.spec\.ts$/.test(f)) ||
+                f === 'packages/app/resources/icon.png' ||
+                /^packages\/app\/(electron\.vite\.config\.ts|playwright\.config\.ts|package\.json)$/.test(f)
+              ) {
+                bumpE2e('full')
+              } else if (
+                (f.startsWith('packages/engine/src/') &&
+                  !nonAppEngineSrc.has(f) &&
+                  !f.endsWith('.md')) ||
+                f.startsWith('packages/engine/anki/') ||
+                f === 'packages/engine/package.json'
+              ) {
+                bumpE2e('smoke')
+              }
+            }
+          }
+
+          out.run_static =
+            out.format_engine ||
+            out.format_app ||
+            out.lint_root ||
+            out.lint_engine ||
+            out.lint_app ||
+            out.typecheck_engine ||
+            out.typecheck_app
+          out.run_unit = out.test_engine || out.test_app
+
+          const lines = Object.entries(out).map(([k, v]) => `${k}=${v}`)
+          appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`)
+          console.log(
+            `Scope (${all ? 'all' : `${files.length} changed paths`}): ${lines.join(' ')}`,
+          )
+          if (process.env.GITHUB_STEP_SUMMARY) {
+            appendFileSync(
+              process.env.GITHUB_STEP_SUMMARY,
+              `**Scope** (${all ? 'full fallback' : `${files.length} paths`}): \`${lines.join(' ')}\`\n`,
+            )
+          }
+          EOF
+
+  static:
+    name: Static checks
+    needs: changes
+    if: needs.changes.outputs.run_static == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 11
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: pnpm format:check
-      - run: pnpm test
-      # The real production build (tsc + vite build) — catches what
-      # `tsc --noEmit` alone cannot, before a release tag does.
-      - run: pnpm build
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Run scoped static checks in parallel
+        shell: bash
+        env:
+          FORMAT_ENGINE: ${{ needs.changes.outputs.format_engine }}
+          FORMAT_APP: ${{ needs.changes.outputs.format_app }}
+          LINT_ROOT: ${{ needs.changes.outputs.lint_root }}
+          LINT_ENGINE: ${{ needs.changes.outputs.lint_engine }}
+          LINT_APP: ${{ needs.changes.outputs.lint_app }}
+          TYPECHECK_ENGINE: ${{ needs.changes.outputs.typecheck_engine }}
+          TYPECHECK_APP: ${{ needs.changes.outputs.typecheck_app }}
+        run: |
+          tmpdir=$(mktemp -d)
+          pids=()
+          names=()
+          logs=()
 
-  rust:
-    name: Rust fmt & clippy
+          run_check() {
+            local name="$1"
+            shift
+            local log="$tmpdir/${#pids[@]}.log"
+            names+=("$name")
+            logs+=("$log")
+            "$@" >"$log" 2>&1 &
+            pids+=($!)
+          }
+
+          if [ "$FORMAT_ENGINE" = "true" ] && [ "$FORMAT_APP" = "true" ]; then
+            run_check "format" pnpm exec prettier --check packages
+          elif [ "$FORMAT_ENGINE" = "true" ]; then
+            run_check "format (engine)" pnpm exec prettier --check packages/engine
+          elif [ "$FORMAT_APP" = "true" ]; then
+            run_check "format (app)" pnpm exec prettier --check packages/app
+          fi
+
+          [ "$LINT_ROOT" = "true" ] && run_check "lint (root)" pnpm exec eslint eslint.config.js
+          [ "$LINT_ENGINE" = "true" ] && run_check "lint (engine)" pnpm exec eslint packages/engine
+          [ "$LINT_APP" = "true" ] && run_check "lint (app)" pnpm exec eslint packages/app
+
+          [ "$TYPECHECK_ENGINE" = "true" ] && run_check "typecheck (engine)" pnpm --filter @lectern/engine typecheck
+          [ "$TYPECHECK_APP" = "true" ] && run_check "typecheck (app)" pnpm --filter @lectern/app typecheck
+
+          failed=0
+          for i in "${!pids[@]}"; do
+            if wait "${pids[$i]}"; then
+              echo "::group::${names[$i]} (passed)"
+              cat "${logs[$i]}"
+              echo "::endgroup::"
+            else
+              failed=1
+              echo "::group::${names[$i]} (failed)"
+              cat "${logs[$i]}"
+              echo "::endgroup::"
+              echo "::error::${names[$i]} failed"
+            fi
+          done
+          rm -rf "$tmpdir"
+          exit "$failed"
+
+  unit:
+    name: Unit tests
+    needs: changes
+    if: needs.changes.outputs.run_unit == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Install Tauri system dependencies
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Run scoped unit tests
+        shell: bash
+        env:
+          TEST_ENGINE: ${{ needs.changes.outputs.test_engine }}
+          TEST_APP: ${{ needs.changes.outputs.test_app }}
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev \
-            librsvg2-dev patchelf libgtk-3-dev
-      - uses: dtolnay/rust-toolchain@stable
+          if [ "$TEST_ENGINE" = "true" ] && [ "$TEST_APP" = "true" ]; then
+            pnpm -r --parallel test
+          elif [ "$TEST_ENGINE" = "true" ]; then
+            pnpm --filter @lectern/engine test
+          elif [ "$TEST_APP" = "true" ]; then
+            pnpm --filter @lectern/app test
+          fi
+
+  e2e:
+    name: App end to end (offline models)
+    needs: changes
+    if: needs.changes.outputs.e2e != 'none'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      # Electron's binary is fetched on install: keep it between runs.
+      - uses: actions/cache@v5
         with:
-          workspaces: src-tauri
-      - name: cargo fmt
-        run: cargo fmt --manifest-path src-tauri/Cargo.toml --check
-      - name: cargo clippy
-        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+          path: ~/.cache/electron
+          key: electron-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # Unpacks the cached binary in a step of its own, so its time is not the test's.
+      - run: node packages/app/node_modules/electron/install.js
+      # Ubuntu 24 blocks the user namespaces Chromium's sandbox needs.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: pnpm --filter @lectern/app build
+      # Electron needs a display; xvfb-run gives each parallel worker a virtual one.
+      - name: Run Playwright e2e
+        shell: bash
+        env:
+          E2E_MODE: ${{ needs.changes.outputs.e2e }}
+        run: |
+          if [ "$E2E_MODE" = "smoke" ]; then
+            xvfb-run --auto-servernum pnpm --filter @lectern/app exec playwright test --output=test-results/course e2e/course.spec.ts
+            exit 0
+          fi
+
+          rest=()
+          for f in packages/app/e2e/*.spec.ts; do
+            base="e2e/$(basename "$f")"
+            [ "$base" = "e2e/course.spec.ts" ] && continue
+            rest+=("$base")
+          done
+
+          tmpdir=$(mktemp -d)
+          xvfb-run -n 99 pnpm --filter @lectern/app exec playwright test --output=test-results/course e2e/course.spec.ts >"$tmpdir/course.log" 2>&1 &
+          pid_course=$!
+
+          if [ "${#rest[@]}" -gt 0 ]; then
+            xvfb-run -n 100 pnpm --filter @lectern/app exec playwright test --output=test-results/rest "${rest[@]}" >"$tmpdir/rest.log" 2>&1 &
+            pid_rest=$!
+          fi
+
+          failed=0
+          if wait "$pid_course"; then
+            echo "::group::e2e/course.spec.ts (passed)"
+          else
+            failed=1
+            echo "::group::e2e/course.spec.ts (failed)"
+            echo "::error::e2e/course.spec.ts failed"
+          fi
+          cat "$tmpdir/course.log"
+          echo "::endgroup::"
+
+          if [ -n "${pid_rest:-}" ]; then
+            if wait "$pid_rest"; then
+              echo "::group::e2e remaining specs (passed)"
+            else
+              failed=1
+              echo "::group::e2e remaining specs (failed)"
+              echo "::error::e2e remaining specs failed"
+            fi
+            cat "$tmpdir/rest.log"
+            echo "::endgroup::"
+          fi
+
+          rm -rf "$tmpdir"
+          exit "$failed"
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          path: packages/app/test-results
+          retention-days: 7
