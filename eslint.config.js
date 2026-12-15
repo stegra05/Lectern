@@ -8,7 +8,18 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['**/dist', '**/out', 'node_modules', 'design', 'eval-results', '.claude', 'packages/app/test-results', 'website'] },
+  {
+    ignores: [
+      '**/dist',
+      '**/out',
+      'node_modules',
+      'design',
+      'eval-results',
+      '.claude',
+      'packages/app/test-results',
+      'website',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   reactHooks.configs.flat.recommended,
