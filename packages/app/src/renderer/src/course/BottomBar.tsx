@@ -8,19 +8,19 @@ import {
   useStore,
   type Panel,
 } from '../store.ts'
-import { euros, noun, plural, two } from '../lecture.ts'
+import { noun, plural, two } from '../lecture.ts'
 import { Icon } from '../ui/Icon.tsx'
 import { subdeckCount } from './subdecks.ts'
 import { PHASE_NOW, timeLeft, useTick } from './panels/RunPanel.tsx'
 
-export function estimateText(eur: number): string {
-  if (eur <= 0) return 'No cost'
-  if (eur <= 0.05) return 'Under 5 cents'
-  if (eur < 1) return `About ${Math.round(eur * 100)} cents`
-  return `About ${euros(eur)}`
+export function estimateText(credits: number): string {
+  if (credits <= 0) return 'No credits'
+  if (credits <= 5) return 'Under 5 credits'
+  return `About ${plural(credits, 'credit')}`
 }
 
 export function BottomBar() {
+  const account = useStore((s) => s.account)
   const course = useStore((s) => s.course)
   const run = useStore((s) => s.run)
   const failure = useStore((s) => s.failure)
@@ -74,14 +74,29 @@ export function BottomBar() {
           second="Choose your goal, then make your cards."
         />
       )
-    if (estimate) aside = estimateText(estimate.costEur)
+    const shortBalance =
+      account !== null &&
+      account.creditsRemaining !== null &&
+      estimate !== null &&
+      (account.creditsRemaining <= 0 || estimate.credits > account.creditsRemaining)
+    if (estimate) {
+      aside =
+        account?.creditsRemaining !== null && account?.creditsRemaining !== undefined
+          ? `${estimateText(estimate.credits)} · ${account.creditsRemaining} left`
+          : estimateText(estimate.credits)
+    }
     const label = failure
       ? 'Try again'
       : made > 0
         ? `Make cards for ${plural(lectures, 'new lecture')}`
         : 'Make my cards'
     action = (
-      <button type="button" className="btn btn-primary" onClick={() => void build()}>
+      <button
+        type="button"
+        className="btn btn-primary"
+        disabled={shortBalance}
+        onClick={() => void build()}
+      >
         {label}
       </button>
     )
@@ -165,7 +180,21 @@ export function BottomBar() {
     }
   }
 
-  const problem = failure ?? addProblem
+  const shortBalance =
+    stage === 'setup' &&
+    account !== null &&
+    account.creditsRemaining !== null &&
+    estimate !== null &&
+    (account.creditsRemaining <= 0 || estimate.credits > account.creditsRemaining)
+  const problem =
+    failure ??
+    addProblem ??
+    (shortBalance
+      ? {
+          message: 'Not enough credits left for this build.',
+          fix: 'Ask Steffen for more pilot credits, or choose a lighter goal.',
+        }
+      : null)
   if (problem && stage !== 'running') {
     status = (
       <span className="bar-lines">

@@ -14,6 +14,7 @@ Anki.
 | Path | What it is |
 | --- | --- |
 | `packages/engine` (`@lectern/engine`) | The headless engine. Plain TypeScript, run by Node with type stripping, no build step, no interface code. Everything that makes cards lives here. |
+| `packages/proxy` (`@lectern/proxy`) | Cloudflare Worker + EU D1 + Better Auth proxy holding the OpenAI key and metering student accounts in credits ([RFD 16](rfd/0016-hosted-models.md)). |
 | `packages/app` (`@lectern/app`) | The Electron desktop app. A shell and a React interface around the engine. |
 | `design/` | Design kit (`KIT.md`) and the card field contract (`cards/FIELDS.md`). The Anki templates and the stylesheet the engine installs live in `packages/engine/anki/`. |
 | `docs/` | Decisions as RFDs (`rfd/`, index in `README.md`), the status, this file. |
@@ -330,7 +331,7 @@ call starts. What runs at once and what waits for what (`build.ts`):
 - Cards of all lectures are written and checked at once; clashes and saving go in course order,
   and the earlier lecture's calls go first, so lectures still finish, and are saved, in order.
 
-The OpenAI adapter sends each lecture picture once, as a file that expires after a day, instead
+The OpenAI adapter sends each lecture picture once, as a file that expires after 1 hour (`3600` seconds), instead
 of inside every call: sent inline, lecture 4 of Entrepreneurship (54 pictures) put 14 MB into
 each of its card calls and the upload limited the build. Writing-model calls are paced to the
 key's tokens a minute (`pace.ts`, [RFD 6](rfd/0006-money.md)). The sorting of facts and the exam
@@ -595,7 +596,7 @@ flowchart LR
   MA -->|webContents.send engine:event| PR
   PR -->|onEvent| ST
   EN --- P[ports: node-store, pdfjs, openai x2, ankiconnect, node-templates]
-  MA --- SE[settings.ts: sealed API key]
+  MA --- SE[settings.ts: sealed Bearer session token]
 ```
 
 The app side (`packages/app`):
@@ -613,22 +614,24 @@ The app side (`packages/app`):
 - `engine.ts` wires the ports: `nodeStore`, `ankiConnect`, `nodeTemplates` (reading
   `packages/engine/anki` in the repository, or, in a packaged app, the `anki` folder that
   `electron-builder.yml` copies into the app's resources, `process.resourcesPath`), `pdfjsReader`,
-  `openaiModel` and `openaiDecisions` with the stored key. With `LECTERN_FAKE=1` it uses the offline models and a module-level `memoryAnki`
+  `openaiModel` and `openaiDecisions` pointing at `https://api.lectern.stegra05.com/v1` with the
+  sealed Bearer token (`hosted: true`). With `LECTERN_FAKE=1` it uses the offline models and a module-level `memoryAnki`
   instead.
-- `src/main/settings.ts` holds what is not engine business: the OpenAI key, sealed with Electron's
-  `safeStorage` (`openai.key`). `OPENAI_API_KEY` in the environment wins. The key never reaches the
+- `src/main/settings.ts` (`accountStore`) holds what is not engine business: Better Auth Email OTP
+  + pilot invite sign-in against `packages/proxy`, the session Bearer token sealed with Electron's
+  `safeStorage` (`session.token`), and cached account metadata (`account.json`). The token never reaches the
   renderer.
 - `src/renderer/src/store.ts` is the one zustand store and the only file that calls
   `window.lectern.run` (plus `SlideThumb.tsx` for slide pictures). A course's stage is derived
   (`stageOf`): `empty`, `setup` (PDFs pending), `running`, `ready`. The interface sends `build` with
-  only `course` and `goal`. A topic is held by its index in the lecture, a concept by its id.
-- Screens: first run (the key), courses, the course (a full-width map of lectures, a lecture as
-  rings, a bottom bar, `Cmd/Ctrl+K` quick jump across built lectures, concepts and loaded cards,
+  `course`, `goal`, and an optional `capUsd` bounded by the student's remaining credits. A topic is held by its index in the lecture, a concept by its id.
+- Screens: first run (Email OTP + invite sign-in), courses, the course (a full-width map of lectures, a lecture as
+  rings, a bottom bar showing credit estimates and remaining balance, `Cmd/Ctrl+K` quick jump across built lectures, concepts and loaded cards,
   one side panel for setup, run, cards with inline filtering and card editor, details), settings
-  (the key). Design is binding in `design/KIT.md`; the app's rules are in `packages/app/README.md`.
+  (account email, remaining credits, privacy link, sign out, account deletion). Design is binding in `design/KIT.md`; the app's rules are in `packages/app/README.md`.
   Renderer styles live in `tokens.css`, `app.css`, and `map/map.css`.
 - Commands to run it: `pnpm --filter @lectern/app start`, with `LECTERN_FAKE=1` for the offline
-  models and an Anki in memory. Environment: `LECTERN_FAKE_DELAY`, `LECTERN_COURSES`, `LECTERN_DATA`,
+  models and an Anki in memory. Environment: `LECTERN_FAKE_DELAY`, `LECTERN_FAKE_CREDITS`, `LECTERN_PROXY_URL`, `LECTERN_COURSES`, `LECTERN_DATA`,
   `LECTERN_SHOW`; a packaged app ignores them.
 - Installers: `pnpm --filter @lectern/app package` builds them with electron-builder into
   `packages/app/dist` (dmg, NSIS exe, AppImage). The engine is a development dependency, bundled

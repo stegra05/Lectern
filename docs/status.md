@@ -69,19 +69,9 @@ Engine unit tests pass on the offline models (`pnpm check`); live OpenAI tests a
 
 ## App
 
-`packages/app` is the base prototype on the engine's one boundary: first run, courses, files and
-goal, the run with the real phases, the result track, a lecture as rings, `Cmd/Ctrl+K` quick jump
-across built lectures, concepts and loaded cards, cards in the side panel with inline filtering,
-changing, removing and writing a card, course details with changing the goal and
-deleting the course, settings with the OpenAI key,
-sending to Anki, past exam papers added in the course setup, in light and dark. Formulas are
-typeset in the card preview, and long courses fit on the course card. The app can be used with the
-keyboard from a new course to a changed card. App unit tests and Playwright tests across 5 spec files (the course from a new course to its cards in Anki, a double click on Make my cards, a formula card, the keyboard, a map drag) pass on the offline models; screenshot specs run only with `LECTERN_SHOTS`. `pnpm --filter @lectern/app shots` takes pictures of the
-screens into `out/shots`. `pnpm --filter @lectern/app package` builds an installer with the Anki
-note type files inside it; the macOS one, opened from its dmg on this Mac, reached the
-first-run screen and found its templates. A `v3.*` tag builds `Lectern-macOS.dmg` (with Hardened Runtime entitlements and CI
-signing/notarisation via Apple Developer ID secrets, verified on `v3.0.0-alpha.2`), plus unsigned
-Windows and Linux installers into a draft prerelease ([`CONTRIBUTING.md`](../CONTRIBUTING.md)).
+`packages/proxy` is the Cloudflare Worker (`lectern-proxy`) at `https://api.lectern.stegra05.com` backed by an EU (`weur`) D1 database and Cloudflare Email Sending ([RFD 16](rfd/0016-hosted-models.md)). It authenticates students via Better Auth (`emailOTP` + `bearer`) with a pilot invite gate, forwards only `/v1/responses` (forcing `store: false`), `/v1/decisions`, and `/v1/files` (clamping `expires_after` to `3600` seconds), meters usage in integer microcredits (`90` credits per USD), strips client IPs from session creation, purges usage rows older than 90 days on a daily schedule, and supports self-serve account deletion. Proxy tests run against a fake upstream and an in-memory `node:sqlite` D1 shim.
+
+`packages/app` is the base prototype on the engine's one boundary: hosted first-run Email OTP + pilot invite sign-in, courses, files and goal, the run with the real phases, the result track, a lecture as rings, `Cmd/Ctrl+K` quick jump across built lectures, concepts and loaded cards, cards in the side panel with inline filtering, changing, removing and writing a card, course details with changing the goal, credits spent, and deleting the course, settings with account email, remaining credits, privacy policy link, sign out, and account deletion, sending to Anki, past exam papers added in the course setup, in light and dark. Formulas are typeset in the card preview, and long courses fit on the course card. The app can be used with the keyboard from sign-in to a changed card. App unit tests and Playwright tests pass on the offline models; screenshot specs run only with `LECTERN_SHOTS`. `pnpm --filter @lectern/app shots` takes pictures of the screens into `out/shots`. `pnpm --filter @lectern/app package` builds an installer with the Anki note type files inside it; the macOS one, opened from its dmg on this Mac, reached the first-run screen and found its templates. A `v3.*` tag builds `Lectern-macOS.dmg` (with Hardened Runtime entitlements and CI signing/notarisation via Apple Developer ID secrets, verified on `v3.0.0-alpha.2`), plus unsigned Windows and Linux installers into a draft prerelease ([`CONTRIBUTING.md`](../CONTRIBUTING.md)).
 `update-tap.yml` carries Homebrew cask bumps (skipping prereleases) to `stegra05/homebrew-tap`
 (`https://lectern.stegra05.com/`), with Windows SmartScreen accepted for `v3.0`
 ([#191](https://github.com/stegra05/Lectern/issues/191)) and the v2-to-v3 migration bridge via
@@ -119,6 +109,7 @@ isolated real Anki Desktop profile (`aqt` 26.9.4 + AnkiConnect on port 8766,
 
 ## Unverified
 
+- Hosted proxy (`packages/proxy`) live end-to-end builds with real OpenAI traffic, transactional emails from `noreply@lectern.stegra05.com`, and the 3-to-5 student closed pilot ([#204](https://github.com/stegra05/Lectern/issues/204)).
 - Past papers added after a course's lectures are built change no card already made; they count
   only for lectures built later. In a model audit of the 34 off-slide exam cards in `v3tip-1`
   against the reference deck (2026-12-14, [#188](https://github.com/stegra05/Lectern/issues/188)),

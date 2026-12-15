@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
-import type { CourseView, Goal } from '../../../../shared/contract.ts'
+import { creditsFromUsd, type CourseView, type Goal } from '../../../../shared/contract.ts'
 import { useStore } from '../../store.ts'
-import { euros, lectureColour, plural, two } from '../../lecture.ts'
+import { lectureColour, plural, two } from '../../lecture.ts'
 import { Segmented } from '../../ui/Segmented.tsx'
 import { DeleteCourse } from './DeleteCourse.tsx'
 
@@ -144,7 +144,7 @@ function Statistics({ course }: { course: CourseView }) {
   const leftSlides = lectures.reduce((n, l) => n + l.leftOut.length, 0)
   const allSlides = lectures.reduce((n, l) => n + l.slides, 0)
   const dropped = lectures.reduce((n, l) => n + l.dropped.length, 0)
-  const cost = course.runs.reduce((n, r) => n + r.costEur, 0)
+  const credits = creditsFromUsd(course.runs.reduce((n, r) => n + r.costUsd, 0))
 
   return (
     <>
@@ -183,9 +183,9 @@ function Statistics({ course }: { course: CourseView }) {
         <section className="panel-section" aria-label="What it cost">
           <div className="panel-section-head">
             <h2 className="panel-h2">What it cost</h2>
-            <span className="panel-note">on your own API key</span>
+            <span className="panel-note">from your allowance</span>
           </div>
-          <p className="stats-figure num">{euros(cost)}</p>
+          <p className="stats-figure num">{plural(credits, 'credit')}</p>
         </section>
       )}
     </>
