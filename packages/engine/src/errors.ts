@@ -9,7 +9,8 @@ export class EngineError extends Error {
 }
 
 export class ProviderError extends EngineError {
-  readonly reason: 'key' | 'credit' | 'limit' | 'connection' | 'rejected' | 'server'
+  readonly reason:
+    'key' | 'auth' | 'allowance' | 'credit' | 'limit' | 'connection' | 'rejected' | 'server'
   constructor(message: string, fix: string, reason: ProviderError['reason']) {
     super(message, fix)
     this.reason = reason

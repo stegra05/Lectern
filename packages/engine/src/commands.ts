@@ -73,6 +73,7 @@ export type Event =
       cards: number
       costUsd: number
       costEur: number
+      credits: number
       capUsd: number
       unreadable: { file: string; why: Unreadable }[]
     }

@@ -123,6 +123,8 @@ export async function askKind(
 
 const ADD_AGAIN: Record<Exclude<ProviderError['reason'], 'rejected'>, string> = {
   key: 'Check the key in OPENAI_API_KEY, then add the files again.',
+  auth: 'Sign in again in Settings, then add the files again.',
+  allowance: 'Ask Steffen for more pilot credits, then add the files again.',
   credit: 'Add credit to the account, then add the files again.',
   limit: 'Wait a minute, then add the files again.',
   connection: 'Check the internet connection, then add the files again.',

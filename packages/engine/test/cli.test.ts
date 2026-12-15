@@ -37,6 +37,7 @@ describe('the command line', () => {
         cards: 5,
         costUsd: expect.any(Number) as number,
         costEur: expect.any(Number) as number,
+        credits: expect.any(Number) as number,
         capUsd: 0.25,
         unreadable: [],
       },

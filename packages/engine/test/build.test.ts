@@ -1,8 +1,16 @@
+import { existsSync } from 'node:fs'
 import { mkdir, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import type { CourseFile, Decision, Event, Lecture, Run } from '../src/api.ts'
-import { SLIDES } from './fixtures.ts'
+import {
+  ProviderError,
+  type CourseFile,
+  type Decision,
+  type Event,
+  type Lecture,
+  type Run,
+} from '../src/api.ts'
+import { script, SLIDES } from './fixtures.ts'
 import { onlyLecture2Costs, pipeline } from './harness.ts'
 import { addSlides, snapshot } from './helpers.ts'
 
@@ -36,6 +44,7 @@ describe('building a course of two lectures, offline', () => {
         cards: 9,
         costUsd: 0,
         costEur: 0,
+        credits: 0,
         capUsd: 0.25,
         unreadable: [],
       },
@@ -530,6 +539,7 @@ describe('goal, presets, estimate and caps', () => {
         cards: 16,
         costUsd: 0,
         costEur: 0,
+        credits: 0,
         capUsd: 0.25,
         unreadable: [],
       },
@@ -610,6 +620,43 @@ describe('resuming after cap stop and handling store write failure', () => {
     await new Promise((resolve) => setTimeout(resolve, 600))
     expect(h.model.requests.length).toBe(asked)
     expect(await json<Run>('runs/001.json')).toMatchObject({ failed: true, calls: asked })
+  })
+
+  it('keeps finished lecture 1 when hosted proxy refuses lecture 2 for allowance, then resumes cleanly', async () => {
+    await courseOf('01 Risk.pdf', '02 Effectuation.pdf')
+    const stopped = await run(
+      { type: 'build', course: 'course' },
+      {
+        script: async (req) => {
+          if (req.context.startsWith('Lecture 02') && req.task === 'fill') {
+            while (!existsSync(join(h.root, 'course/course.json'))) {
+              await new Promise((resolve) => setTimeout(resolve, 20))
+            }
+            throw new ProviderError(
+              'You have no credits left in your Lectern allowance.',
+              'Ask Steffen for more pilot credits, then build again.',
+              'allowance',
+            )
+          }
+          return script(req)
+        },
+      },
+    )
+    expect(stopped.at(-1)).toEqual({
+      type: 'failed',
+      reason: 'allowance',
+      message: 'You have no credits left in your Lectern allowance.',
+      fix: 'Ask Steffen for more pilot credits, then build again.',
+    })
+    expect((await json<CourseFile>('course.json')).lectures.map((l) => l.number)).toEqual([1])
+    expect(await json<Run>('runs/001.json')).toMatchObject({ run: 1, failed: true, lectures: [1] })
+
+    const resumed = await run({ type: 'build', course: 'course' })
+    expect(resumed.at(-1)).toMatchObject({
+      type: 'built',
+      lectures: [{ number: 2, title: 'Effectuation' }],
+    })
+    expect((await json<CourseFile>('course.json')).lectures.map((l) => l.number)).toEqual([1, 2])
   })
 })
 
