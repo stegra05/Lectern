@@ -22,13 +22,17 @@ jobs:
     outputs:
       format_engine: ${{ steps.scope.outputs.format_engine }}
       format_app: ${{ steps.scope.outputs.format_app }}
+      format_proxy: ${{ steps.scope.outputs.format_proxy }}
       lint_root: ${{ steps.scope.outputs.lint_root }}
       lint_engine: ${{ steps.scope.outputs.lint_engine }}
       lint_app: ${{ steps.scope.outputs.lint_app }}
+      lint_proxy: ${{ steps.scope.outputs.lint_proxy }}
       typecheck_engine: ${{ steps.scope.outputs.typecheck_engine }}
       typecheck_app: ${{ steps.scope.outputs.typecheck_app }}
+      typecheck_proxy: ${{ steps.scope.outputs.typecheck_proxy }}
       test_engine: ${{ steps.scope.outputs.test_engine }}
       test_app: ${{ steps.scope.outputs.test_app }}
+      test_proxy: ${{ steps.scope.outputs.test_proxy }}
       e2e: ${{ steps.scope.outputs.e2e }}
       run_static: ${{ steps.scope.outputs.run_static }}
       run_unit: ${{ steps.scope.outputs.run_unit }}
@@ -110,13 +114,17 @@ jobs:
           const out = {
             format_engine: false,
             format_app: false,
+            format_proxy: false,
             lint_root: false,
             lint_engine: false,
             lint_app: false,
+            lint_proxy: false,
             typecheck_engine: false,
             typecheck_app: false,
+            typecheck_proxy: false,
             test_engine: false,
             test_app: false,
+            test_proxy: false,
             e2e: 'none',
           }
 
@@ -149,6 +157,7 @@ jobs:
               if (f === '.prettierrc' || f === '.prettierignore') {
                 out.format_engine = true
                 out.format_app = true
+                out.format_proxy = true
               }
               if (f.startsWith('packages/engine/') && !f.startsWith('packages/engine/anki/')) {
                 out.format_engine = true
@@ -156,12 +165,16 @@ jobs:
               if (f.startsWith('packages/app/') && !f.startsWith('packages/app/resources/')) {
                 out.format_app = true
               }
+              if (f.startsWith('packages/proxy/')) {
+                out.format_proxy = true
+              }
 
               // Lint
               if (f === 'eslint.config.js') {
                 out.lint_root = true
                 out.lint_engine = true
                 out.lint_app = true
+                out.lint_proxy = true
               }
               if (/^[^/]+\.(ts|tsx|js|mjs|cjs)$/.test(f)) {
                 out.lint_root = true
@@ -179,6 +192,13 @@ jobs:
                   /^packages\/app\/(package|tsconfig)\.json$/.test(f))
               ) {
                 out.lint_app = true
+              }
+              if (
+                f.startsWith('packages/proxy/') &&
+                (/\.(ts|tsx|js|mjs|cjs)$/.test(f) ||
+                  /^packages\/proxy\/(package|tsconfig)\.json$/.test(f))
+              ) {
+                out.lint_proxy = true
               }
               if (
                 (f.startsWith('packages/engine/src/') && /\.(ts|tsx|js|mjs|cjs)$/.test(f)) ||
@@ -203,6 +223,12 @@ jobs:
                 out.typecheck_app = true
               }
               if (
+                /^packages\/proxy\/((src|test)\/.*|cloudflare\.config)\.(ts|json)$/.test(f) ||
+                /^packages\/proxy\/(tsconfig|package)\.json$/.test(f)
+              ) {
+                out.typecheck_proxy = true
+              }
+              if (
                 /^packages\/engine\/src\/.*\.(ts|tsx|json)$/.test(f) ||
                 f === 'packages/engine/package.json'
               ) {
@@ -218,6 +244,9 @@ jobs:
               }
               if (/^packages\/app\/(vitest\.config\.ts|package\.json|tsconfig\.json)$/.test(f)) {
                 out.test_app = true
+              }
+              if (f.startsWith('packages/proxy/') && !f.endsWith('.md')) {
+                out.test_proxy = true
               }
 
               // E2E
@@ -243,12 +272,15 @@ jobs:
           out.run_static =
             out.format_engine ||
             out.format_app ||
+            out.format_proxy ||
             out.lint_root ||
             out.lint_engine ||
             out.lint_app ||
+            out.lint_proxy ||
             out.typecheck_engine ||
-            out.typecheck_app
-          out.run_unit = out.test_engine || out.test_app
+            out.typecheck_app ||
+            out.typecheck_proxy
+          out.run_unit = out.test_engine || out.test_app || out.test_proxy
 
           const lines = Object.entries(out).map(([k, v]) => `${k}=${v}`)
           appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`)
@@ -283,11 +315,14 @@ jobs:
         env:
           FORMAT_ENGINE: ${{ needs.changes.outputs.format_engine }}
           FORMAT_APP: ${{ needs.changes.outputs.format_app }}
+          FORMAT_PROXY: ${{ needs.changes.outputs.format_proxy }}
           LINT_ROOT: ${{ needs.changes.outputs.lint_root }}
           LINT_ENGINE: ${{ needs.changes.outputs.lint_engine }}
           LINT_APP: ${{ needs.changes.outputs.lint_app }}
+          LINT_PROXY: ${{ needs.changes.outputs.lint_proxy }}
           TYPECHECK_ENGINE: ${{ needs.changes.outputs.typecheck_engine }}
           TYPECHECK_APP: ${{ needs.changes.outputs.typecheck_app }}
+          TYPECHECK_PROXY: ${{ needs.changes.outputs.typecheck_proxy }}
         run: |
           tmpdir=$(mktemp -d)
           pids=()
@@ -304,20 +339,22 @@ jobs:
             pids+=($!)
           }
 
-          if [ "$FORMAT_ENGINE" = "true" ] && [ "$FORMAT_APP" = "true" ]; then
+          if [ "$FORMAT_ENGINE" = "true" ] && [ "$FORMAT_APP" = "true" ] && [ "$FORMAT_PROXY" = "true" ]; then
             run_check "format" pnpm exec prettier --check packages
-          elif [ "$FORMAT_ENGINE" = "true" ]; then
-            run_check "format (engine)" pnpm exec prettier --check packages/engine
-          elif [ "$FORMAT_APP" = "true" ]; then
-            run_check "format (app)" pnpm exec prettier --check packages/app
+          else
+            [ "$FORMAT_ENGINE" = "true" ] && run_check "format (engine)" pnpm exec prettier --check packages/engine
+            [ "$FORMAT_APP" = "true" ] && run_check "format (app)" pnpm exec prettier --check packages/app
+            [ "$FORMAT_PROXY" = "true" ] && run_check "format (proxy)" pnpm exec prettier --check packages/proxy
           fi
 
           [ "$LINT_ROOT" = "true" ] && run_check "lint (root)" pnpm exec eslint eslint.config.js
           [ "$LINT_ENGINE" = "true" ] && run_check "lint (engine)" pnpm exec eslint packages/engine
           [ "$LINT_APP" = "true" ] && run_check "lint (app)" pnpm exec eslint packages/app
+          [ "$LINT_PROXY" = "true" ] && run_check "lint (proxy)" pnpm exec eslint packages/proxy
 
           [ "$TYPECHECK_ENGINE" = "true" ] && run_check "typecheck (engine)" pnpm --filter @lectern/engine typecheck
           [ "$TYPECHECK_APP" = "true" ] && run_check "typecheck (app)" pnpm --filter @lectern/app typecheck
+          [ "$TYPECHECK_PROXY" = "true" ] && run_check "typecheck (proxy)" pnpm --filter @lectern/proxy typecheck
 
           failed=0
           for i in "${!pids[@]}"; do
@@ -356,13 +393,14 @@ jobs:
         env:
           TEST_ENGINE: ${{ needs.changes.outputs.test_engine }}
           TEST_APP: ${{ needs.changes.outputs.test_app }}
+          TEST_PROXY: ${{ needs.changes.outputs.test_proxy }}
         run: |
-          if [ "$TEST_ENGINE" = "true" ] && [ "$TEST_APP" = "true" ]; then
+          if [ "$TEST_ENGINE" = "true" ] && [ "$TEST_APP" = "true" ] && [ "$TEST_PROXY" = "true" ]; then
             pnpm -r --parallel test
-          elif [ "$TEST_ENGINE" = "true" ]; then
-            pnpm --filter @lectern/engine test
-          elif [ "$TEST_APP" = "true" ]; then
-            pnpm --filter @lectern/app test
+          else
+            if [ "$TEST_ENGINE" = "true" ]; then pnpm --filter @lectern/engine test; fi
+            if [ "$TEST_APP" = "true" ]; then pnpm --filter @lectern/app test; fi
+            if [ "$TEST_PROXY" = "true" ]; then pnpm --filter @lectern/proxy test; fi
           fi
 
   e2e:
