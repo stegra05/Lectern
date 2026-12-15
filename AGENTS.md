@@ -1,6 +1,6 @@
 # Lectern v3
 
-Course of lecture PDFs in, trustworthy Anki deck out, made by cheap models (`v3` branch; `main` holds shipping v2 until v3.0).
+Course of lecture PDFs in, trustworthy Anki deck out, made by cheap models (`main` holds shipping v3; `v1` and `v2` are archived branches).
 
 ## Layout & Docs
 - `packages/engine`: headless TypeScript engine (`src/api.ts` is the sole boundary).
@@ -20,8 +20,8 @@ LECTERN_FAKE=1 pnpm --filter @lectern/engine cli build <course folder>
 ```
 
 ## Working Rules
-- One concern per PR, under 1,000 changed lines (use `.agents/skills/gh-stack/SKILL.md` for larger stacks on `v3`).
+- One concern per PR, under 1,000 changed lines (use `.agents/skills/gh-stack/SKILL.md` for larger stacks on `main`).
 - Commits: `type(scope): what changed` (`feat fix docs build ci chore test refactor`; scopes `engine app design`).
-- Autonomy: agents may push branches, open PRs, and merge into `v3` once CI passes, every "Done when" has PR-body evidence, and the diff was reviewed by a separate session. `main`, releases, and spending money require Steffen's explicit go.
+- Autonomy: agents may push branches, open PRs, and merge into `main` once CI passes, every "Done when" has PR-body evidence, and the diff was reviewed by a separate session. Direct pushes to `main`, releases, and spending money require Steffen's explicit go.
 - Keys & testing: paid runs only via `cli build` on OpenAI after giving an estimate; keys live in macOS keychain (`Lectern` / `openai_api_key`) passed via env var, never files. Tests use `LECTERN_FAKE=1` offline fakes only.
 - Card quality claims require measured evidence via `.agents/skills/exam-bench/SKILL.md` (RFD 14).

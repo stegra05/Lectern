@@ -32,7 +32,7 @@ Drop a course folder of lecture PDFs and past exams, pick your target grade (`pa
 
 ## Why Lectern
 
-- **Prioritized by past exams.** On four unseen Entrepreneurship papers, guiding builds with past exams raised recallable exam marks from 31.3% (slides alone) to a 48.6% mean across three runs ([`docs/status.md`](docs/status.md)).
+- **Prioritized by past exams.** On four unseen Entrepreneurship papers, guiding builds with past exams raised recallable exam marks from 31.3% (single slides-only build) to a 48.6% mean across three exam-guided builds ([`docs/status.md`](docs/status.md)).
 - **Built for real courses, end to end.** On a full 10-lecture course (337 slides + 8 past papers) sent through the desktop app into Anki, Lectern generated 361 cards in 262.3 seconds for $0.287. Adding the 11th lecture (19 slides) later built only its 25 new cards in 45.7 seconds for $0.020 while leaving all 361 earlier Anki notes untouched.
 - **Every card cites its slide.** Each card carries an expandable `<details>` plate with a high-resolution PNG of the source slide and excerpt, verified in real Anki Desktop (Qt WebEngine light and night modes).
 - **Upfront estimate and 3x hard cap.** Before making the first model call, Lectern shows the expected cost and refuses to start any call that would push a build past three times that estimate. Each finished lecture is saved immediately to disk so interrupted runs never double-bill completed lectures.

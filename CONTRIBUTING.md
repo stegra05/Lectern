@@ -34,16 +34,16 @@ folder, and `ANKI_SMOKE_PORT` (default `8766`) to override the temporary AnkiCon
 
 `pnpm --filter @lectern/app package` builds an installer for this computer into
 `packages/app/dist` (add `--mac --arm64`, `--win` or `--linux` to pick). A tag that starts with
-`v3.` on a `v3` commit builds the macOS, Windows and Linux installers in CI and puts them in a
-draft prerelease named after the tag, which also sets the version:
+`v3.` on a `main` commit builds the macOS, Windows and Linux installers in CI and puts them in a
+draft release named after the tag, which also sets the version:
 
 ```sh
 git tag v3.0.0-alpha.1 && git push origin v3.0.0-alpha.1
 ```
 
-v2 releases are `v2.x` tags on `main`. A tag runs the workflows of the commit it points at, so a
-`v3.` tag on a `v3` commit runs only this one, and the draft is marked a prerelease so v2 stays
-the latest download. When the Apple Developer secrets (`CSC_LINK`, `CSC_KEY_PASSWORD`,
+v2 releases are archived on the `v2` branch (`v1` on `v1`). A tag runs the workflows of the commit
+it points at; tags containing `-` are marked as prereleases so stable releases stay the latest
+download. When the Apple Developer secrets (`CSC_LINK`, `CSC_KEY_PASSWORD`,
 `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`) are configured in repository secrets,
 CI signs and notarises the macOS installer (`Lectern-macOS.dmg`); otherwise it falls back to an
 ad-hoc macOS build. Windows installers are unsigned for now.
@@ -60,12 +60,12 @@ command line, and `.claude/skills/roadmap/SKILL.md` describes the whole system.
 
 ## Pull requests
 
-Every change reaches `v3` through a pull request, and CI must pass: lint, format, typecheck and
+Every change reaches `main` through a pull request, and CI must pass: lint, format, typecheck and
 unit tests, plus the app's end-to-end test. CI scopes those checks to what changed: non-code
 changes skip code jobs, app-only changes skip engine checks, engine-only changes run
 `course.spec.ts` as a smoke end-to-end check only when engine code used by the app changes, and
 `workflow_dispatch` runs the full suite. The pull request description names the issue it finishes
-with "Closes #N". The issue then closes, and moves to Done, when the pull request merges into `v3`.
+with "Closes #N". The issue then closes, and moves to Done, when the pull request merges into `main`.
 
 A pull request does one thing and stays under 1,000 changed lines, so it can be read in one
 sitting. Whole-file deletions and renames do not count against that. Work larger than that is
@@ -74,12 +74,12 @@ a stack of pull requests, each on top of the one before, with GitHub's
 
 ```sh
 gh extension install github/gh-stack     # once
-gh stack init --base v3 engine-ranking   # first layer
+gh stack init --base main engine-ranking # first layer
 # commit
 gh stack add engine-ranking-tests        # next layer on top
 # commit
 gh stack submit                          # push every layer and open its PR
-gh stack rebase                          # after v3 or a lower layer moved
+gh stack rebase                          # after main or a lower layer moved
 ```
 
 Review and merge from the bottom of the stack up.
