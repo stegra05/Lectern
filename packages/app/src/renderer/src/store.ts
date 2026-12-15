@@ -2,6 +2,8 @@
 
 import { create } from 'zustand'
 import type {
+  AccountState,
+  AuthResult,
   Bridge,
   Card,
   Command,
@@ -10,16 +12,14 @@ import type {
   Estimate,
   Event,
   Goal,
-  KeyResult,
   LeftFile,
   Lecture,
   Limits,
   Phase,
   Problem,
-  Settings,
   Slots,
 } from '../../shared/contract.ts'
-import { PHASES } from '../../shared/contract.ts'
+import { CREDITS_PER_USD, PHASES } from '../../shared/contract.ts'
 import type { Picked } from './picked.ts'
 
 const NOT_PDF = /\.(pptx?|key|odp|docx?|odt|pages|rtf|png|jpe?g|heic)$/i
@@ -72,7 +72,7 @@ export type LeftEntry = LeftFile & { picked: Picked }
 interface State {
   screen: Screen
   back: Screen
-  settings: Settings | null
+  account: AccountState | null
   courses: CourseSummary[]
   course: CourseView | null
   goal: Goal
@@ -91,7 +91,11 @@ interface State {
   detailsTab: 'decisions' | 'statistics'
 
   start: () => Promise<void>
-  saveKey: (key: string) => Promise<KeyResult>
+  refreshAccount: () => Promise<void>
+  requestCode: (email: string, inviteCode?: string) => Promise<AuthResult>
+  verifyCode: (email: string, code: string, inviteCode?: string) => Promise<AuthResult>
+  signOut: () => Promise<void>
+  deleteAccount: () => Promise<AuthResult>
   openCourses: () => Promise<void>
   createCourse: (name: string) => Promise<void>
   openCourse: (course: string) => Promise<void>
@@ -252,6 +256,7 @@ export const useStore = create<State>((set, get) => {
       set({ adding: null })
     }
     if (open === course.id) await estimate()
+    void get().refreshAccount()
   }
 
   const draftKey = (e: Pick<Editor, 'lecture' | 'card' | 'concept'>) =>
@@ -314,7 +319,7 @@ export const useStore = create<State>((set, get) => {
   return {
     screen: 'loading',
     back: 'courses',
-    settings: null,
+    account: null,
     courses: [],
     course: null,
     goal: 'good',
@@ -333,34 +338,116 @@ export const useStore = create<State>((set, get) => {
     detailsTab: 'decisions',
 
     async start() {
-      let settings: Settings
+      let account: AccountState
       try {
-        settings = await window.lectern.settings()
+        account = await window.lectern.account()
       } catch {
         await get().openCourses()
         set({
           failure: {
-            message: 'Lectern could not read its settings.',
+            message: 'Lectern could not read your account.',
             fix: 'Restart Lectern. If it keeps failing, check that its data folder can be read.',
           },
         })
         return
       }
-      set({ settings })
-      if (settings.hasKey) await get().openCourses()
-      else set({ screen: 'first-run' })
+      set({ account })
+      if (account.signedIn) {
+        await get().openCourses()
+      } else {
+        set({
+          screen: 'first-run',
+          failure: account.sessionExpired
+            ? {
+                message: 'Your sign-in expired.',
+                fix: 'Sign in again with your email to continue.',
+              }
+            : null,
+        })
+      }
     },
 
-    async saveKey(key) {
+    async refreshAccount() {
       try {
-        const result = await window.lectern.saveKey(key)
-        if (result.ok) set({ settings: await window.lectern.settings() })
+        set({ account: await window.lectern.account() })
+      } catch {
+        // Keep the existing account state when a background refresh fails.
+      }
+    },
+
+    async requestCode(email, inviteCode) {
+      try {
+        return await window.lectern.requestCode(email, inviteCode)
+      } catch {
+        return {
+          ok: false,
+          message: 'Lectern could not send a sign-in code.',
+          fix: 'Try again. If it keeps failing, restart Lectern.',
+        }
+      }
+    },
+
+    async verifyCode(email, code, inviteCode) {
+      try {
+        const result = await window.lectern.verifyCode(email, code, inviteCode)
+        if (result.ok) set({ account: await window.lectern.account(), failure: null })
         return result
       } catch {
         return {
           ok: false,
-          message: 'Lectern could not store the key.',
-          fix: 'Save the key again. If it keeps failing, restart Lectern.',
+          message: 'Lectern could not finish signing in.',
+          fix: 'Try again. If it keeps failing, restart Lectern.',
+        }
+      }
+    },
+
+    async signOut() {
+      try {
+        await window.lectern.signOut()
+      } finally {
+        open = null
+        set({
+          account: {
+            signedIn: false,
+            email: null,
+            creditsRemaining: null,
+            creditsInitial: null,
+            microcreditsRemaining: null,
+            suspended: false,
+          },
+          screen: 'first-run',
+          course: null,
+          failure: null,
+          panel: null,
+        })
+      }
+    },
+
+    async deleteAccount() {
+      try {
+        const result = await window.lectern.deleteAccount()
+        if (!result.ok) return result
+        open = null
+        set({
+          account: {
+            signedIn: false,
+            email: null,
+            creditsRemaining: null,
+            creditsInitial: null,
+            microcreditsRemaining: null,
+            suspended: false,
+          },
+          screen: 'first-run',
+          course: null,
+          failure: null,
+          panel: null,
+        })
+        return result
+      } catch {
+        return {
+          ok: false,
+          message: 'Lectern could not delete your account.',
+          fix: 'Try again, or email steffen.grabert@tum.de.',
         }
       }
     },
@@ -476,7 +563,7 @@ export const useStore = create<State>((set, get) => {
     },
 
     async build() {
-      const { course, goal, run, sending } = get()
+      const { course, goal, run, sending, account, estimate: currentEstimate } = get()
       if (!course || sending) return
       if (run) {
         set({
@@ -487,6 +574,28 @@ export const useStore = create<State>((set, get) => {
         })
         return
       }
+      if (
+        account &&
+        account.creditsRemaining !== null &&
+        currentEstimate &&
+        (account.creditsRemaining <= 0 || currentEstimate.credits > account.creditsRemaining)
+      ) {
+        set({
+          failure: {
+            message: 'Not enough credits left for this build.',
+            fix: 'Ask Steffen for more pilot credits, or choose a lighter goal.',
+          },
+        })
+        return
+      }
+      const remainingUsd =
+        account?.microcreditsRemaining && account.microcreditsRemaining > 0
+          ? account.microcreditsRemaining / (CREDITS_PER_USD * 1_000_000)
+          : undefined
+      const capUsd =
+        remainingUsd !== undefined && currentEstimate && remainingUsd < currentEstimate.capUsd
+          ? remainingUsd
+          : undefined
       set({
         run: freshRun(course.id, Date.now()),
         failure: null,
@@ -494,41 +603,44 @@ export const useStore = create<State>((set, get) => {
         panel: 'run',
         view: { level: 'course' },
       })
-      const events = await ask({ type: 'build', course: course.id, goal }, (event) => {
-        const current = get().run
-        if (!current) return
-        if (event.type === 'estimate' && get().course?.id === course.id) set({ estimate: event })
-        if (event.type === 'phase') {
-          const phase: PhaseState = {
-            status: event.status,
-            done: event.status === 'done' ? event.total : 0,
-            total: event.total,
-          }
-          set({
-            run: {
-              ...current,
-              phases: { ...current.phases, [event.phase]: phase },
-              phaseStartedAt:
-                event.status === 'started'
-                  ? { ...current.phaseStartedAt, [event.phase]: Date.now() }
-                  : current.phaseStartedAt,
-              lecture: null,
-            },
-          })
-        }
-        if (event.type === 'progress') {
-          set({
-            run: {
-              ...current,
-              phases: {
-                ...current.phases,
-                [event.phase]: { status: 'started', done: event.done, total: event.total },
+      const events = await ask(
+        { type: 'build', course: course.id, goal, ...(capUsd !== undefined ? { capUsd } : {}) },
+        (event) => {
+          const current = get().run
+          if (!current) return
+          if (event.type === 'estimate' && get().course?.id === course.id) set({ estimate: event })
+          if (event.type === 'phase') {
+            const phase: PhaseState = {
+              status: event.status,
+              done: event.status === 'done' ? event.total : 0,
+              total: event.total,
+            }
+            set({
+              run: {
+                ...current,
+                phases: { ...current.phases, [event.phase]: phase },
+                phaseStartedAt:
+                  event.status === 'started'
+                    ? { ...current.phaseStartedAt, [event.phase]: Date.now() }
+                    : current.phaseStartedAt,
+                lecture: null,
               },
-              lecture: event.lecture ?? null,
-            },
-          })
-        }
-      })
+            })
+          }
+          if (event.type === 'progress') {
+            set({
+              run: {
+                ...current,
+                phases: {
+                  ...current.phases,
+                  [event.phase]: { status: 'started', done: event.done, total: event.total },
+                },
+                lecture: event.lecture ?? null,
+              },
+            })
+          }
+        },
+      )
       const failure = failureOf(events)
       set({ run: null })
       if (get().course?.id !== course.id || get().screen === 'courses') {
@@ -538,6 +650,7 @@ export const useStore = create<State>((set, get) => {
       await refresh(course.id)
       set({ failure, addProblem: null, estimate: null, panel: failure ? 'run' : null })
       if (failure) await estimate()
+      void get().refreshAccount()
     },
 
     async send() {

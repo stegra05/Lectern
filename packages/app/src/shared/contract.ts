@@ -1,7 +1,7 @@
 /**
  * What crosses between the interface and the rest: the engine's commands and events (plain
  * JSON, the engine's one boundary, with the engine's own types) and the few things only the
- * shell can do (the key, the settings).
+ * shell can do (hosted account, session token, settings).
  */
 
 import type {
@@ -80,20 +80,14 @@ export interface AccountState {
 export type AuthResult =
   { ok: true; isNewUser?: boolean } | { ok: false; message: string; fix: string; code?: string }
 
-export interface Settings {
-  provider: 'openai'
-  /** Whether a key is stored. The key itself never reaches the interface. */
-  hasKey: boolean
-}
-
-export type KeyResult = { ok: true } | { ok: false; message: string; fix: string }
-
 /** `window.lectern`, put there by the preload script. */
 export interface Bridge {
   /** Runs one engine command. Resolves after its last event. */
   run(command: Command, onEvent: (event: Event) => void): Promise<void>
-  settings(): Promise<Settings>
-  /** Checks the key with the provider, then stores it in the system's protected storage. */
-  saveKey(key: string): Promise<KeyResult>
+  account(): Promise<AccountState>
+  requestCode(email: string, inviteCode?: string): Promise<AuthResult>
+  verifyCode(email: string, code: string, inviteCode?: string): Promise<AuthResult>
+  signOut(): Promise<void>
+  deleteAccount(): Promise<AuthResult>
   platform: string
 }

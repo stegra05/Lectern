@@ -236,6 +236,13 @@
   font-weight: 500;
   color: var(--label);
 }
+.entry-link {
+  color: var(--accent-text);
+  text-decoration: none;
+}
+.entry-link:hover {
+  text-decoration: underline;
+}
 .entry-failure {
   display: flex;
   gap: 7px;
@@ -297,6 +304,9 @@
 .first-section {
   margin-top: 24px;
 }
+.first-sublabel {
+  margin-top: 14px;
+}
 .first-key {
   display: flex;
   align-items: center;
@@ -330,16 +340,20 @@
 .first-key-input:read-only {
   color: var(--label-2);
 }
-.first-show {
-  height: 24px;
-  font-size: 12px;
-}
 .first-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 12px;
   margin-top: 24px;
+}
+.first-actions-split {
+  justify-content: space-between;
+}
+.first-secondary-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 .first-busy {
   display: flex;
@@ -612,36 +626,19 @@
   min-height: 44px;
   padding: 0 16px;
 }
-.set-key-ok {
+.set-row-rule {
+  border-top: 0.5px solid var(--hairline);
+}
+.set-row-end {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  color: var(--positive);
-  font-weight: 500;
+  gap: 10px;
 }
-.set-key {
+.set-delete-confirm {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   padding: 14px 16px;
-}
-.set-key-label {
-  font-weight: 600;
-}
-.set-key-line {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.set-key-line .field {
-  flex: 1;
-  height: 32px;
-  font-family: var(--mono);
-}
-.set-key-note {
-  min-height: 1.4em;
-  font-size: 12px;
-  color: var(--label-2);
 }
 .set-key-failed {
   display: flex;

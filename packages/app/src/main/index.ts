@@ -2,18 +2,22 @@ import { app, BrowserWindow, dialog, ipcMain, nativeTheme, shell } from 'electro
 import { join } from 'node:path'
 import { engineFor } from './engine.ts'
 import { inAppWords } from './words.ts'
-import { settingsStore } from './settings.ts'
+import { accountStore } from './settings.ts'
 
 const env = app.isPackaged ? {} : process.env
 if (env.LECTERN_DATA) app.setPath('userData', env.LECTERN_DATA)
 
 const fake = env.LECTERN_FAKE === '1'
 const fakeDelayMs = Number(env.LECTERN_FAKE_DELAY ?? 0)
+const fakeCredits = env.LECTERN_FAKE_CREDITS ? Number(env.LECTERN_FAKE_CREDITS) : undefined
 const courses = env.LECTERN_COURSES ?? join(app.getPath('userData'), 'courses')
 const templates = app.isPackaged
   ? join(process.resourcesPath, 'anki')
   : join(app.getAppPath(), '../engine/anki')
-const settings = settingsStore(app.getPath('userData'), fake)
+const accounts = accountStore(app.getPath('userData'), fake, {
+  proxyUrl: env.LECTERN_PROXY_URL,
+  fakeCredits: Number.isFinite(fakeCredits) ? fakeCredits : undefined,
+})
 const icon = join(app.getAppPath(), 'resources/icon.png')
 const running = new Map<AbortController, { type: unknown; ended: Promise<void> }>()
 let quitting = false
@@ -87,11 +91,32 @@ function createWindow(): void {
   else void window.loadFile(join(import.meta.dirname, '../renderer/index.html'))
 }
 
+function needsSignIn(command: unknown): boolean {
+  if (!command || typeof command !== 'object') return false
+  const cmd = command as { type?: unknown; to?: unknown }
+  return cmd.type === 'build' || (cmd.type === 'add' && cmd.to === undefined)
+}
+
 ipcMain.handle('engine:run', async (event, id: number, command: unknown) => {
+  const token = fake ? null : await accounts.token()
+  if (!fake && !token && needsSignIn(command)) {
+    if (!event.sender.isDestroyed()) {
+      event.sender.send('engine:event', id, {
+        type: 'failed',
+        reason: 'auth',
+        message: 'You are not signed in to Lectern.',
+        fix: 'Sign in again in Settings, then try again.',
+      })
+      return 1
+    }
+    return 0
+  }
+
   const engine = engineFor({
     courses,
     templates,
-    key: fake ? null : await settings.key(),
+    token,
+    proxyUrl: accounts.proxyUrl,
     fake,
     fakeDelayMs,
     notesFile: join(app.getPath('userData'), 'anki-notes.json'),
@@ -116,8 +141,15 @@ ipcMain.handle('engine:run', async (event, id: number, command: unknown) => {
   }
   return sent
 })
-ipcMain.handle('settings:get', () => settings.get())
-ipcMain.handle('key:save', (_, key: string) => settings.saveKey(key))
+ipcMain.handle('account:get', () => accounts.account())
+ipcMain.handle('auth:request-code', (_, email: string, inviteCode?: string) =>
+  accounts.requestCode(email, inviteCode),
+)
+ipcMain.handle('auth:verify-code', (_, email: string, code: string, inviteCode?: string) =>
+  accounts.verifyCode(email, code, inviteCode),
+)
+ipcMain.handle('auth:sign-out', () => accounts.signOut())
+ipcMain.handle('auth:delete-account', () => accounts.deleteAccount())
 
 void app.whenReady().then(() => {
   if (!app.isPackaged) app.dock?.setIcon(icon)

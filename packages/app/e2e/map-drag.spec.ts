@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test'
 import { lecture, writeCourse } from './course-fixture.ts'
-import { launch, type Launched } from './launch.ts'
+import { launch, signIn, type Launched } from './launch.ts'
 
 /**
  * A drag of the map ends when its button is no longer held, however the release was missed:
@@ -13,8 +13,7 @@ let map: Locator
 test.beforeAll(async () => {
   launched = await launch({ courses: await writeCourse([lecture(1, 'Effectuation', 3, 3)]) })
   const { page } = launched
-  await page.getByPlaceholder('sk-...').fill('sk-offline')
-  await page.getByRole('button', { name: 'Continue' }).click()
+  await signIn(page)
   await page.locator('.course-card').first().click()
   await page.getByRole('button', { name: /Open lecture 01/ }).click()
   await expect(page.getByRole('button', { name: /^All cards of lecture 01/ })).toBeVisible()
