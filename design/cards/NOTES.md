@@ -52,16 +52,13 @@ grey canvas instead of the design's own ground. The design sets the ground on
 - **Inline SVG in a field** survives Anki's editor as far as I know, but a student who edits the
   Diagram field in the editor may see raw markup.
 
+## Verified
+
+- **Anki desktop (Qt WebEngine).** All 14 gallery samples (56 light and night renders) rendered through `anki`/`aqt` 26.9.4 (`Lectern Q&A` and `Lectern Cloze`) inside `QWebEngineView` (Chromium 140.0.7339.264) with Anki's own `reviewer.css`, `webview.css`, and vendored MathJax 3 (`tex-chtml-full.js`). Night ground overrides Anki's canvas (`rgb(28, 28, 30)`), `:has(> ul)` multi-slot cards render cleanly, `<details>` slide toggles open without overflow, and MathJax, `<mark>`, diagrams, code, and cloze cards render with zero defects or broken images (2026-12-15, [#134](https://github.com/stegra05/lectern/issues/134)).
+
 ## Not verified
 
-To be checked in real clients: [#134](https://github.com/stegra05/lectern/issues/134).
-
-- **Real clients.** Everything was rendered by Anki's own template engine, but displayed in
-  headless Chrome, not in Anki desktop (Qt WebEngine), AnkiDroid, AnkiMobile or AnkiWeb.
-- **`:has()`** needs Qt WebEngine 6.5 or newer, Chrome 105, iOS 15.4. Older clients get the
-  baseline: list answers in one slot.
+- **Phone and web clients.** AnkiDroid, AnkiMobile, and AnkiWeb have not been tested visually ([#134](https://github.com/stegra05/lectern/issues/134)).
+- **`:has()`** needs Qt WebEngine 6.5 or newer, Chrome 105, iOS 15.4. Older clients get the baseline: list answers in one slot.
 - **`<details>` toggling** in AnkiMobile and AnkiDroid, `-webkit-line-clamp` on old iOS.
-- **MathJax.** Anki ships its own MathJax 3 build and settings; the gallery loads MathJax 3.2.2
-  from a CDN.
-- **`html.mobile`** is applied by the gallery at 360 px; the design does not depend on it (it
-  uses a width media query).
+- **`html.mobile`** is applied by the gallery at 360 px; the design does not depend on it (it uses a width media query).

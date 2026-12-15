@@ -1,7 +1,7 @@
 # Lectern v3: status
 
 What is true today. Update it in the pull request that changes it. What comes next lives on the
-[roadmap board](https://github.com/users/stegra05/projects/3), not here. Last updated 2026-12-14.
+[roadmap board](https://github.com/users/stegra05/projects/3), not here. Last updated 2026-12-15.
 
 ## Design
 
@@ -82,9 +82,15 @@ note type files inside it; the macOS one, opened from its dmg on this Mac, reach
 first-run screen and found its templates. A `v3.*` tag builds `Lectern-macOS.dmg` (with Hardened Runtime entitlements and CI
 signing/notarisation via Apple Developer ID secrets, verified on `v3.0.0-alpha.2`), plus unsigned
 Windows and Linux installers into a draft prerelease ([`CONTRIBUTING.md`](../CONTRIBUTING.md)).
-`update-tap.yml` and `pages.yml` carry Homebrew cask bumps (skipping prereleases) and the
-`website/` deploy to `v3`, with Windows SmartScreen accepted for `v3.0`
-([#191](https://github.com/stegra05/Lectern/issues/191)).
+`update-tap.yml` carries Homebrew cask bumps (skipping prereleases) to `stegra05/homebrew-tap`
+(`https://lectern.stegra05.com/`), with Windows SmartScreen accepted for `v3.0`
+([#191](https://github.com/stegra05/Lectern/issues/191)) and the v2-to-v3 migration bridge via
+`v2.19.0` documented in [RFD 15](rfd/0015-v2-to-v3-migration.md)
+([#185](https://github.com/stegra05/Lectern/issues/185)).
+The Native Anki templates passed visual inspection across all 14 gallery samples in light and night
+mode inside real Anki Desktop (`aqt` 26.9.4 Qt WebEngine, Chromium 140), while mobile and AnkiWeb
+remain unverified ([`design/cards/NOTES.md`](../design/cards/NOTES.md),
+[#134](https://github.com/stegra05/Lectern/issues/134)).
 
 A whole course folder, dropped or chosen in the course setup, is sorted into lectures and past
 exams; the threshold of the sort was measured on two folders. The setup panel lists the rest as
@@ -98,11 +104,18 @@ added later. Closing the window during a build or send
 only hides it on macOS. Quitting then asks first and stops the command at a safe point, so a cut
 build keeps its run record and a cut send keeps its record of notes.
 
-On 2026-11-15 the app ran once for real: a build of one lecture (Session 8, 19 slides, goal
-"a good grade") on `gpt-6-luna` made 19 cards in 73 seconds for 1.9 cents (estimate 1.9). Sent
-from the app to a real Anki (a throwaway Anki data folder), all 19 arrived in one subdeck; a
-changed card changed the same note in Anki, a removed card left Anki and the record, and an own
-card arrived tagged `::own`.
+On 2026-12-15 the full 10+1 Entrepreneurship course ran through the Electron app into an
+isolated real Anki Desktop profile (`aqt` 26.9.4 + AnkiConnect on port 8766,
+[#229](https://github.com/stegra05/Lectern/issues/229)):
+
+- First run (10 slide decks totaling 337 slides plus 8 past papers, goal "a good grade", `gpt-6-luna`):
+  estimated `$0.445`, actual `$0.287` (`€0.30` shown), finished in 262.3 s, built 361 cards (11
+  dropped). All 361 arrived in 10 subdecks with `lectern-id` tags and 142 slide PNG media files
+  (346 slide-backed notes; 15 off-slide exam notes labeled as not on slides).
+- Second run (11th lecture, Session 8, 19 slides added incrementally): estimated `$0.018`, actual
+  `$0.020` (`€0.05` shown), finished in 45.7 s, built only Lecture 11 (25 new cards, 1 dropped).
+  Sending added subdeck 11 (386 total notes across 11 subdecks) with zero field changes across any
+  of the 361 earlier notes.
 
 ## Unverified
 
@@ -136,10 +149,9 @@ card arrived tagged `::own`.
   Grundlagen Datenbanken, in German and not used to shape the rules, 27 of 27 were on the right
   shelf at every threshold, nothing let in. Other courses are unmeasured. A file let in wrongly
   is taken out by hand while it has no cards.
-- No change of the run of 2026-11-16 was sent to a real Anki; automated unit/e2e tests use an Anki in
-  memory, while `scripts/scratch-anki-smoke.sh` verifies offline engine delivery (note types, slide
-  media, incremental sends, and in-place card edits) against an isolated headless Anki +
-  AnkiConnect profile.
+- AnkiDroid, AnkiMobile, and AnkiWeb card rendering remain unverified; desktop Qt WebEngine passed
+  across all gallery cards (`design/cards/NOTES.md`,
+  [#134](https://github.com/stegra05/Lectern/issues/134)).
 - Since the cards are stored as slots, the lead-in highlight of a cloze list is gone (about one
   cloze list in ten had one), and courses built before must be built again.
 - The hidden window on macOS during a build has been tried by hand only; no committed test covers

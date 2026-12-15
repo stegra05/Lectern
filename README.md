@@ -1,14 +1,12 @@
-# Lectern v3
+# Lectern
 
 A course of lecture PDFs in, a trustworthy Anki deck out, made by cheap models.
 
-The student creates a course, drops in one PDF per lecture, states a goal, and Lectern writes
-atomic cards with subdecks and tags, shows each card next to its slide, and sends the deck to
-Anki. The method lives in tooling and presets; the model only fills slots.
+The student creates a course, drops in a folder of lectures and past exams, states a goal, and Lectern writes atomic cards with subdecks and tags, shows each card next to its slide, and sends the deck to Anki. The method lives in tooling and presets; the model only fills slots.
 
-This is the long-lived `v3` branch. The shipping v2 app lives on `main` until v3.0 replaces it.
-Where v3 stands today: [`docs/status.md`](docs/status.md). What comes next: the
-[roadmap board](https://github.com/users/stegra05/projects/3).
+- **Download:** [lectern.stegra05.com](https://lectern.stegra05.com/) or `brew install --cask stegra05/tap/lectern` (macOS signed and notarised; Windows and Linux installers on [Releases](https://github.com/stegra05/Lectern/releases)).
+- **Status:** [`docs/status.md`](docs/status.md).
+- **Previous v2 release:** archived on branch [`v2`](https://github.com/stegra05/Lectern/tree/v2).
 
 ## Quick start
 
