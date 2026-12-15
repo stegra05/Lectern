@@ -1,9 +1,9 @@
 name: Release
 
 # Builds the v3 installers when a v3 tag is pushed:
-#   git tag v3.0.0-alpha.1 && git push origin v3.0.0-alpha.1
+#   git tag v3.0.0 && git push origin v3.0.0
 # The tag names the version. Each platform builds its installer, then one job puts them all in
-# a single draft prerelease, so the v2 release stays the latest. Review the draft, then publish.
+# a single draft GitHub Release (prerelease for tags with '-', stable draft otherwise).
 # macOS builds sign and notarise when Apple Developer secrets are set; otherwise CI falls back to
 # an ad-hoc build.
 
@@ -66,10 +66,28 @@ jobs:
         with:
           path: installers
           merge-multiple: true
-      - run: >
-          gh release create "$GITHUB_REF_NAME" installers/*
-          --repo "$GITHUB_REPOSITORY" --draft --prerelease --verify-tag
-          --title "Lectern $GITHUB_REF_NAME"
-          --notes "Lectern v3 prerelease build. macOS installers are signed and notarised when Apple Developer secrets are configured; Windows installers are unsigned."
+      - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
+        run: |
+          base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            flags=(--draft --prerelease)
+            notes="Lectern v3 prerelease build. macOS installers are signed and notarised when Apple Developer secrets are configured; Windows installers are unsigned."
+          else
+            flags=(--draft)
+            notes=$(cat <<EOF
+**Download Lectern ${GITHUB_REF_NAME}**
+
+- **macOS (Apple Silicon and Intel, signed and notarised):** [Lectern-macOS.dmg](${base}/Lectern-macOS.dmg) or \`brew install --cask stegra05/tap/lectern\`
+- **Windows (x64, unsigned):** Installer \`.exe\` attached below (SmartScreen: click "More info" then "Run anyway").
+- **Linux (x64):** \`.AppImage\` attached below.
+
+Website, privacy policy, and setup guide: https://lectern.stegra05.com/
+EOF
+)
+          fi
+          gh release create "$GITHUB_REF_NAME" installers/* \
+            --repo "$GITHUB_REPOSITORY" "${flags[@]}" --verify-tag \
+            --title "Lectern $GITHUB_REF_NAME" \
+            --notes "$notes"
