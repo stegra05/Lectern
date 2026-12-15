@@ -61,6 +61,25 @@ export interface CourseView extends Omit<CourseState, 'lectures'> {
   lectures: Lecture[]
 }
 
+export const CREDITS_PER_USD = 90
+export function creditsFromUsd(costUsd: number): number {
+  return costUsd <= 0 ? 0 : Math.ceil(costUsd * CREDITS_PER_USD)
+}
+
+export interface AccountState {
+  signedIn: boolean
+  email: string | null
+  creditsRemaining: number | null
+  creditsInitial: number | null
+  microcreditsRemaining: number | null
+  suspended: boolean
+  offline?: boolean
+  sessionExpired?: boolean
+}
+
+export type AuthResult =
+  { ok: true; isNewUser?: boolean } | { ok: false; message: string; fix: string; code?: string }
+
 export interface Settings {
   provider: 'openai'
   /** Whether a key is stored. The key itself never reaches the interface. */

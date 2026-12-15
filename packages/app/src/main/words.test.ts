@@ -4,21 +4,27 @@ import { inAppWords } from './words.ts'
 describe('the engine failures in the app', () => {
   const failed = {
     type: 'failed',
-    message: 'OpenAI rejected the API key.',
-    fix: 'Check the key in OPENAI_API_KEY.',
+    message: 'Your Lectern sign-in is no longer active.',
+    fix: 'Sign in again in Settings, then build again.',
   } as const
 
-  it('points a rejected key to Settings', () => {
-    expect(inAppWords({ ...failed, reason: 'key' })).toEqual({
+  it('rewrites auth and allowance fixes for the app', () => {
+    expect(inAppWords({ ...failed, reason: 'auth' })).toEqual({
       type: 'failed',
       message: failed.message,
-      fix: 'Check your OpenAI key in Settings, then try again.',
-      reason: 'key',
+      fix: 'Sign in again in Settings, then try again.',
+      reason: 'auth',
+    })
+    expect(inAppWords({ ...failed, reason: 'allowance' })).toEqual({
+      type: 'failed',
+      message: failed.message,
+      fix: 'Ask Steffen for more pilot credits, then try again.',
+      reason: 'allowance',
     })
   })
 
   it('leaves every other failure as the engine worded it', () => {
-    expect(inAppWords({ ...failed, reason: 'credit' })).toEqual({ ...failed, reason: 'credit' })
+    expect(inAppWords({ ...failed, reason: 'limit' })).toEqual({ ...failed, reason: 'limit' })
     expect(inAppWords(failed)).toEqual(failed)
   })
 })

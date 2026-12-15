@@ -4,10 +4,15 @@
  */
 import type { Event } from '@lectern/engine'
 
-const KEY_IN_SETTINGS = 'Check your OpenAI key in Settings, then try again.'
+const FIX_IN_APP: Partial<
+  Record<NonNullable<Extract<Event, { type: 'failed' }>['reason']>, string>
+> = {
+  auth: 'Sign in again in Settings, then try again.',
+  allowance: 'Ask Steffen for more pilot credits, then try again.',
+}
 
 export function inAppWords(event: Event): Event {
-  return event.type === 'failed' && event.reason === 'key'
-    ? { ...event, fix: KEY_IN_SETTINGS }
-    : event
+  if (event.type !== 'failed' || !event.reason) return event
+  const fix = FIX_IN_APP[event.reason]
+  return fix ? { ...event, fix } : event
 }
