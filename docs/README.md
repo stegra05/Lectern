@@ -32,6 +32,7 @@ Start with 1. The rest can be read in any order.
 | [13](rfd/0013-copy-for-chat.md)                  | One button copies the course for a chat tutor                                  | deferred, #195        |
 | [14](rfd/0014-the-quality-bar.md)                | The bar is the marks of unseen past papers, then Steffen's own deck            | measuring             |
 | [15](rfd/0015-v2-to-v3-migration.md)             | Ship v2.19.0 bridge, mirror latest.json on v3.0.0, move tap and site to v3     | decided               |
+| [16](rfd/0016-hosted-models.md)                | Thin Cloudflare proxy, Better Auth email OTP + invite, credits, zero-body logs | decided               |
 
 ## Writing an RFD
 

@@ -26,8 +26,9 @@
 - **A stopped run records its cost** in `runs/NNN.json` like any other run, marked `failed`. A
   run stopped by quitting the app too: the app asks first, then waits for the calls under way.
 - **OpenAI only, for now.** Steffen has credits there. The Anthropic adapter was removed.
-  The provider layer stays easy to swap for hosted keys later
-  ([#101](https://github.com/stegra05/lectern/issues/101)).
+  Desktop builds route through Lectern's hosted proxy ([RFD 16](0016-hosted-models.md),
+  [#101](https://github.com/stegra05/lectern/issues/101)), while the CLI and evals keep
+  `OPENAI_API_KEY` directly.
 - **Paid runs only through the engine**, each preceded by its estimate, within the 50 dollars
   he set for evals. Any other paid run needs his yes. Keys come from the macOS keychain by
   environment variable, never from a file.
