@@ -11,7 +11,13 @@ import { z } from 'zod'
 import { runArchD, type ArchDConfig } from '../archs/arch-d-hybrid.ts'
 import { DATASETS, type DatasetId } from '../datasets.ts'
 import { exportRun } from '../export.ts'
-import { DEFAULT_LEDGER_PATH, MAIN_EVAL_ROOT, MeteredLLM, type FetchLike } from '../llm.ts'
+import {
+  DEFAULT_LEDGER_PATH,
+  GLOBAL_CAP_USD,
+  MAIN_EVAL_ROOT,
+  MeteredLLM,
+  type FetchLike,
+} from '../llm.ts'
 import {
   CustomModelEntrySchema,
   formatModelCombo,
@@ -103,14 +109,6 @@ export function resolveArchConfig(
   const r = input.roles ?? {}
   const cfg: ArchDConfig = { ...(input.config as ArchDConfig | undefined) }
 
-  if (m) {
-    cfg.indexModel ??= m
-    cfg.mapModel ??= m
-    cfg.writerModel ??= m
-    cfg.repairModel ??= m
-    cfg.gapModel ??= m
-    cfg.examModel ??= m
-  }
   if (r.index) {
     cfg.indexModel = r.index
     cfg.examModel ??= r.index
@@ -125,6 +123,15 @@ export function resolveArchConfig(
   if (r.repair) cfg.repairModel = r.repair
   if (r.gap) cfg.gapModel = r.gap
   if (r.embed) cfg.embedModel = r.embed
+
+  if (m) {
+    cfg.indexModel ??= m
+    cfg.mapModel ??= m
+    cfg.writerModel ??= m
+    cfg.repairModel ??= m
+    cfg.gapModel ??= m
+    cfg.examModel ??= m
+  }
   return cfg
 }
 
@@ -276,12 +283,18 @@ export async function runMatrix(
     courseMap.set(cId, pre ?? (await prepCourse(DATASETS[cId])))
   }
 
-  const budgetCapUsd = options.capUsd ?? spec.budgetCapUsd ?? 15.0
+  const matrixCapUsd = options.capUsd ?? spec.budgetCapUsd ?? 15.0
   const perRunCapUsd = spec.perRunCapUsd ?? 5.0
   let totalRunCostUsd = 0
   const scoreRows: RunScoreRow[] = []
 
   for (const item of plan) {
+    if (totalRunCostUsd >= matrixCapUsd) {
+      throw new Error(
+        `Matrix spend cap reached ($${totalRunCostUsd.toFixed(4)} >= $${matrixCapUsd.toFixed(2)}).`,
+      )
+    }
+    const remainingMatrixUsd = Math.max(0.01, matrixCapUsd - totalRunCostUsd)
     const runDir = join(runsDir, item.runName)
     const cardsPath = join(runDir, 'cards.json')
     const course = courseMap.get(item.course)!
@@ -295,8 +308,8 @@ export async function runMatrix(
         runId: item.runName,
         arch: item.entry.arch,
         ledgerPath,
-        globalCapUsd: budgetCapUsd,
-        runCapUsd: perRunCapUsd,
+        globalCapUsd: GLOBAL_CAP_USD,
+        runCapUsd: Math.min(perRunCapUsd, remainingMatrixUsd),
         registry,
         defaultEmbedModel: defaultEmbed,
         fetchImpl: options.fetchImpl,
@@ -317,8 +330,8 @@ export async function runMatrix(
             runId: `${item.runName}:b4-auto`,
             arch: 'b4-auto',
             ledgerPath,
-            globalCapUsd: budgetCapUsd,
-            runCapUsd: 0.5,
+            globalCapUsd: GLOBAL_CAP_USD,
+            runCapUsd: Math.min(0.5, Math.max(0.01, matrixCapUsd - totalRunCostUsd)),
             registry,
             defaultEmbedModel: defaultEmbed,
             fetchImpl: options.fetchImpl,
@@ -336,8 +349,8 @@ export async function runMatrix(
             runId: `${item.runName}:b4-judge`,
             arch: 'b4-judge',
             ledgerPath,
-            globalCapUsd: budgetCapUsd,
-            runCapUsd: 2.0,
+            globalCapUsd: GLOBAL_CAP_USD,
+            runCapUsd: Math.min(2.0, Math.max(0.01, matrixCapUsd - totalRunCostUsd)),
             registry,
             defaultEmbedModel: defaultEmbed,
             fetchImpl: options.fetchImpl,
@@ -381,8 +394,8 @@ export async function runMatrix(
           runId: `${item.runName}:${bench}-judge`,
           arch: `${bench}-judge`,
           ledgerPath,
-          globalCapUsd: budgetCapUsd,
-          runCapUsd: 3.0,
+          globalCapUsd: GLOBAL_CAP_USD,
+          runCapUsd: Math.min(3.0, Math.max(0.01, matrixCapUsd - totalRunCostUsd)),
           registry,
           defaultEmbedModel: defaultEmbed,
           fetchImpl: options.fetchImpl,

@@ -806,7 +806,7 @@ export async function runArchD(
     course,
     lectureTitles,
     llm,
-    repairModel: config.indexModel,
+    repairModel: config.repairModel,
     embedModel: config.embedModel,
     semanticDedupThreshold: config.semanticDedupThreshold,
     maxRepairs: 25,

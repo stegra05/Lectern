@@ -527,7 +527,7 @@ function mapGeminiThinkingLevel(
   effort: 'none' | 'low' | 'medium' | 'high',
 ): string {
   if (effort === 'none') {
-    return apiModel.includes('flash-lite') || apiModel.includes('3.8-flash') ? 'minimal' : 'low'
+    return apiModel.includes('flash-lite') ? 'minimal' : 'low'
   }
   return effort
 }
@@ -561,7 +561,7 @@ export async function callGeminiJson(params: {
   })
 
   let raw: {
-    candidates?: { content?: { parts?: { text?: string }[] } }[]
+    candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[]
     usageMetadata?: {
       promptTokenCount?: number
       cachedContentTokenCount?: number
@@ -590,7 +590,11 @@ export async function callGeminiJson(params: {
     }
   }
 
-  const textParts = raw.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '{}'
+  const textParts =
+    raw.candidates?.[0]?.content?.parts
+      ?.filter((p) => !p.thought)
+      .map((p) => p.text ?? '')
+      .join('') ?? '{}'
   return {
     text: extractJsonText(textParts),
     usage: {
