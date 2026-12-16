@@ -300,7 +300,8 @@ export class MeteredLLM {
         fetchImpl: this.fetchImpl,
       })
     }
-    throw new Error(`Unsupported provider "${spec.provider}" for ${spec.id}`)
+    const providerName: string = spec.provider
+    throw new Error(`Unsupported provider "${providerName}" for ${spec.id}`)
   }
 
   /** Structured JSON completion across any configured provider. */
@@ -353,7 +354,7 @@ export class MeteredLLM {
     })
   }
 
-  /** Provider-agnostic multi-turn function tool call (used by Architecture C harness). */
+  /** Provider-agnostic multi-turn function tool call. */
   async completeTools(params: {
     model: string
     tag: string
@@ -485,62 +486,6 @@ export class MeteredLLM {
       vectors.push(...batchVectors)
     }
     return vectors
-  }
-
-  /** OpenAI Decisions API predicate check on gpt-6-luna (for targeted verification in Arch A). */
-  async decidePredicates(params: {
-    tag: string
-    context: string
-    images?: ImageInput[]
-    statements: string[]
-  }): Promise<number[]> {
-    await this.ensureInit()
-    if (params.statements.length === 0) return []
-    if (!process.env.OPENAI_API_KEY && !this.apiKeyOverride) {
-      return params.statements.map(() => 0)
-    }
-    return this.queue.add(async () => {
-      this.checkCaps()
-      const content: OpenAI.Decisions.DecisionInputPart[] = [
-        { type: 'input_text', text: params.context },
-        ...(params.images ?? []).flatMap((img): OpenAI.Decisions.DecisionInputPart[] => [
-          ...(img.label ? [{ type: 'input_text' as const, text: img.label }] : []),
-          {
-            type: 'input_image' as const,
-            image_url: `data:image/png;base64,${img.pngBase64}`,
-            detail: img.detail ?? 'auto',
-          },
-        ]),
-      ]
-      const t0 = performance.now()
-      const decision = await this.getOpenAIClient().decisions.create({
-        model: 'gpt-6-luna',
-        input: [{ role: 'user', content }],
-        questions: params.statements.map((statement) => ({
-          type: 'predicate' as const,
-          instructions: statement,
-        })),
-      })
-      const latencyMs = performance.now() - t0
-      const inputTokens = decision.usage.input_tokens
-      const cachedInputTokens = decision.usage.input_tokens_details.cached_tokens
-      const costUsd = (inputTokens * PRICES['gpt-6-luna'].input) / 1_000_000
-      await this.record({
-        ts: new Date().toISOString(),
-        runId: this.runId,
-        arch: this.arch,
-        tag: params.tag,
-        provider: 'openai',
-        model: 'gpt-6-luna',
-        kind: 'decision',
-        inputTokens,
-        cachedInputTokens,
-        outputTokens: 0,
-        costUsd,
-        latencyMs: Math.round(latencyMs),
-      })
-      return decision.answers.map((a) => (a.type === 'predicate' ? a.probability : 0))
-    })
   }
 }
 

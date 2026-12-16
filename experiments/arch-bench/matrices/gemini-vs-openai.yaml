@@ -1,0 +1,58 @@
+name: gemini-vs-openai
+courses:
+  - ent
+goals:
+  - top
+repeats: 1
+benchmarks:
+  - b1
+  - b1-test
+  - b3
+  - b4-auto
+judgeModel: none
+judgeBatchSize: 35
+budgetCapUsd: 15.0
+perRunCapUsd: 4.0
+
+entries:
+  - name: archd-oai-luna
+    arch: arch-d
+    model: gpt-6-luna
+    roles:
+      embed: text-embedding-3-small
+
+  - name: archd-oai-luna-terra
+    arch: arch-d
+    roles:
+      index: gpt-6-luna
+      writer: gpt-6.1-terra
+      gap: gpt-6.1-terra
+      embed: text-embedding-3-small
+
+  - name: archd-oai-terra
+    arch: arch-d
+    model: gpt-6.1-terra
+    roles:
+      embed: text-embedding-3-small
+
+  - name: archd-gem-35lite
+    arch: arch-d
+    model: gemini:gemini-3.5-flash-lite
+    roles:
+      embed: text-embedding-3-small
+
+  - name: archd-gem-38flash
+    arch: arch-d
+    roles:
+      index: gemini:gemini-3.5-flash-lite
+      writer: gemini:gemini-3.8-flash
+      gap: gemini:gemini-3.8-flash
+      embed: text-embedding-3-small
+
+  - name: archd-gem-4h
+    arch: arch-d
+    roles:
+      index: gemini:gemini-3.5-flash-lite
+      writer: gemini:gemini-4-hydrogen
+      gap: gemini:gemini-4-hydrogen
+      embed: text-embedding-3-small

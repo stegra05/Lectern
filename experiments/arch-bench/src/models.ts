@@ -217,7 +217,77 @@ export const BUILTIN_MODELS: Record<string, ModelSpec> = {
     supportsReasoningEffort: true,
   },
 
-  // Google Gemini
+  // Google Gemini (3.5/3.6/3.8, 4 family, and legacy 2.5)
+  'gemini-3.5-flash-lite': {
+    id: 'gemini-3.5-flash-lite',
+    provider: 'gemini',
+    apiModel: 'gemini-3.5-flash-lite',
+    apiKeyEnv: 'GEMINI_API_KEY',
+    price: { input: 0.3, cachedInput: 0.03, output: 2.5 },
+    supportsVision: true,
+    supportsTools: true,
+    supportsReasoningEffort: true,
+  },
+  'gemini-3.6-flash': {
+    id: 'gemini-3.6-flash',
+    provider: 'gemini',
+    apiModel: 'gemini-3.6-flash',
+    apiKeyEnv: 'GEMINI_API_KEY',
+    price: { input: 0.75, cachedInput: 0.075, output: 3.75 },
+    supportsVision: true,
+    supportsTools: true,
+    supportsReasoningEffort: true,
+  },
+  'gemini-3.8-flash': {
+    id: 'gemini-3.8-flash',
+    provider: 'gemini',
+    apiModel: 'gemini-3.8-flash',
+    apiKeyEnv: 'GEMINI_API_KEY',
+    price: { input: 0.75, cachedInput: 0.075, output: 3.75 },
+    supportsVision: true,
+    supportsTools: true,
+    supportsReasoningEffort: true,
+  },
+  'gemini-4-hydrogen': {
+    id: 'gemini-4-hydrogen',
+    provider: 'gemini',
+    apiModel: 'gemini-4-hydrogen',
+    apiKeyEnv: 'GEMINI_API_KEY',
+    price: { input: 1.5, cachedInput: 0.075, output: 7.5 },
+    supportsVision: true,
+    supportsTools: true,
+    supportsReasoningEffort: true,
+  },
+  'gemini-4-neon': {
+    id: 'gemini-4-neon',
+    provider: 'gemini',
+    apiModel: 'gemini-4-neon',
+    apiKeyEnv: 'GEMINI_API_KEY',
+    price: { input: 3.0, cachedInput: 0.15, output: 15.0 },
+    supportsVision: true,
+    supportsTools: true,
+    supportsReasoningEffort: true,
+  },
+  'gemini-4-argon': {
+    id: 'gemini-4-argon',
+    provider: 'gemini',
+    apiModel: 'gemini-4-argon',
+    apiKeyEnv: 'GEMINI_API_KEY',
+    price: { input: 4.0, cachedInput: 0.2, output: 20.0 },
+    supportsVision: true,
+    supportsTools: true,
+    supportsReasoningEffort: true,
+  },
+  'gemini-4-carbon': {
+    id: 'gemini-4-carbon',
+    provider: 'gemini',
+    apiModel: 'gemini-4-carbon',
+    apiKeyEnv: 'GEMINI_API_KEY',
+    price: { input: 4.0, cachedInput: 0.2, output: 20.0 },
+    supportsVision: true,
+    supportsTools: true,
+    supportsReasoningEffort: true,
+  },
   'gemini-2.5-flash-lite': {
     id: 'gemini-2.5-flash-lite',
     provider: 'gemini',
@@ -356,6 +426,13 @@ export const BUILTIN_EMBED_MODELS: Record<string, EmbedModelSpec> = {
     apiKeyEnv: 'OPENAI_API_KEY',
     pricePerMillion: 0.13,
   },
+  'gemini:gemini-embedding-2': {
+    id: 'gemini:gemini-embedding-2',
+    provider: 'gemini',
+    apiModel: 'gemini-embedding-2',
+    apiKeyEnv: 'GEMINI_API_KEY',
+    pricePerMillion: 0.2,
+  },
   'gemini:gemini-embedding-001': {
     id: 'gemini:gemini-embedding-001',
     provider: 'gemini',
@@ -430,7 +507,7 @@ export class ModelRegistry {
 
   async loadFile(filePath: string): Promise<void> {
     const raw = await readFile(filePath, 'utf8')
-    const data = filePath.endsWith('.json') ? JSON.parse(raw) : parseYaml(raw)
+    const data: unknown = filePath.endsWith('.json') ? JSON.parse(raw) : parseYaml(raw)
     const parsed = CustomModelsFileSchema.parse(data)
     for (const entry of parsed.models) this.register(entry)
   }

@@ -76,7 +76,7 @@ export function toStrictJsonSchema(schema: z.ZodType): Record<string, unknown> {
     const obj = node as Record<string, unknown>
     if (obj.type === 'object' && obj.properties && typeof obj.properties === 'object') {
       obj.additionalProperties = false
-      obj.required = Object.keys(obj.properties as Record<string, unknown>)
+      obj.required = Object.keys(obj.properties)
     }
     for (const value of Object.values(obj)) patch(value)
   }
@@ -86,7 +86,7 @@ export function toStrictJsonSchema(schema: z.ZodType): Record<string, unknown> {
 
 /** Recursively strip fields rejected by Google Gemini v1beta responseJsonSchema / tool schemas. */
 export function cleanGeminiSchema(schema: Record<string, unknown>): Record<string, unknown> {
-  const clone = structuredClone(schema) as Record<string, unknown>
+  const clone = structuredClone(schema)
   const strip = (node: unknown): void => {
     if (!node || typeof node !== 'object') return
     if (Array.isArray(node)) {
@@ -126,7 +126,7 @@ function getApiKey(spec: { apiKeyEnv?: string; provider: string }, explicitKey?:
   )
 }
 
-export async function withRetry<T>(fn: () => Promise<T>, maxRetries = 5): Promise<T> {
+export async function withRetry<T>(fn: () => Promise<T>, maxRetries = 8): Promise<T> {
   let lastErr: unknown
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
@@ -256,7 +256,7 @@ export async function callOpenAIResponsesTools(params: {
       }
     } else if (m.role === 'assistant') {
       if (m.text) {
-        input.push({ role: 'assistant', content: m.text } as OpenAI.Responses.ResponseInputItem)
+        input.push({ role: 'assistant', content: m.text })
       }
       for (const tc of m.toolCalls ?? []) {
         input.push({
@@ -522,6 +522,16 @@ function buildGeminiParts(
   return parts.length > 0 ? parts : [{ text: ' ' }]
 }
 
+function mapGeminiThinkingLevel(
+  apiModel: string,
+  effort: 'none' | 'low' | 'medium' | 'high',
+): string {
+  if (effort === 'none') {
+    return apiModel.includes('flash-lite') || apiModel.includes('3.8-flash') ? 'minimal' : 'low'
+  }
+  return effort
+}
+
 export async function callGeminiJson(params: {
   spec: ModelSpec
   req: UnifiedJsonRequest
@@ -533,32 +543,50 @@ export async function callGeminiJson(params: {
   const key = getApiKey(spec, params.apiKey)
   const baseUrl = (spec.baseUrl ?? 'https://generativelanguage.googleapis.com/v1beta').replace(/\/$/, '')
   const promptText = [req.cachedPrefix, req.prompt].filter(Boolean).join('\n\n')
+  const contents = [{ role: 'user', parts: buildGeminiParts(promptText, req.images, spec.supportsVision) }]
+  const url = `${baseUrl}/models/${encodeURIComponent(spec.apiModel)}:generateContent`
+  const headers = { 'content-type': 'application/json', 'x-goog-api-key': key }
 
-  const body = {
+  const makeBody = (includeThinking: boolean) => ({
     systemInstruction: { parts: [{ text: req.system }] },
-    contents: [{ role: 'user', parts: buildGeminiParts(promptText, req.images, spec.supportsVision) }],
+    contents,
     generationConfig: {
       responseMimeType: 'application/json',
       responseJsonSchema: cleanGeminiSchema(jsonSchema),
       ...(req.maxOutputTokens ? { maxOutputTokens: req.maxOutputTokens } : {}),
+      ...(includeThinking && req.effort && spec.supportsReasoningEffort
+        ? { thinkingConfig: { thinkingLevel: mapGeminiThinkingLevel(spec.apiModel, req.effort) } }
+        : {}),
     },
-  }
+  })
 
-  const raw = (await fetchJson(
-    fetchImpl,
-    `${baseUrl}/models/${encodeURIComponent(spec.apiModel)}:generateContent`,
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify(body),
-    },
-    'gemini',
-  )) as {
+  let raw: {
     candidates?: { content?: { parts?: { text?: string }[] } }[]
     usageMetadata?: {
       promptTokenCount?: number
       cachedContentTokenCount?: number
       candidatesTokenCount?: number
+      thoughtsTokenCount?: number
+    }
+  }
+  try {
+    raw = (await fetchJson(
+      fetchImpl,
+      url,
+      { method: 'POST', headers, body: JSON.stringify(makeBody(true)) },
+      'gemini',
+    )) as typeof raw
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err)
+    if (req.effort && spec.supportsReasoningEffort && /HTTP 400/i.test(msg) && /thinking/i.test(msg)) {
+      raw = (await fetchJson(
+        fetchImpl,
+        url,
+        { method: 'POST', headers, body: JSON.stringify(makeBody(false)) },
+        'gemini',
+      )) as typeof raw
+    } else {
+      throw err
     }
   }
 
@@ -568,7 +596,9 @@ export async function callGeminiJson(params: {
     usage: {
       inputTokens: raw.usageMetadata?.promptTokenCount ?? 0,
       cachedInputTokens: raw.usageMetadata?.cachedContentTokenCount ?? 0,
-      outputTokens: raw.usageMetadata?.candidatesTokenCount ?? 0,
+      outputTokens:
+        (raw.usageMetadata?.candidatesTokenCount ?? 0) +
+        (raw.usageMetadata?.thoughtsTokenCount ?? 0),
     },
   }
 }
@@ -593,7 +623,7 @@ export async function callGeminiTools(params: {
       const parts: Record<string, unknown>[] = []
       if (m.text) parts.push({ text: m.text })
       for (const tc of m.toolCalls ?? []) {
-        let argsObj: Record<string, unknown> = {}
+        let argsObj: Record<string, unknown>
         try {
           argsObj = JSON.parse(tc.argumentsJson) as Record<string, unknown>
         } catch {
@@ -656,6 +686,7 @@ export async function callGeminiTools(params: {
       promptTokenCount?: number
       cachedContentTokenCount?: number
       candidatesTokenCount?: number
+      thoughtsTokenCount?: number
     }
   }
 
@@ -679,7 +710,9 @@ export async function callGeminiTools(params: {
     usage: {
       inputTokens: raw.usageMetadata?.promptTokenCount ?? 0,
       cachedInputTokens: raw.usageMetadata?.cachedContentTokenCount ?? 0,
-      outputTokens: raw.usageMetadata?.candidatesTokenCount ?? 0,
+      outputTokens:
+        (raw.usageMetadata?.candidatesTokenCount ?? 0) +
+        (raw.usageMetadata?.thoughtsTokenCount ?? 0),
     },
   }
 }
@@ -822,7 +855,7 @@ export async function callAnthropicTools(params: {
       const blocks: Record<string, unknown>[] = []
       if (m.text) blocks.push({ type: 'text', text: m.text })
       for (const tc of m.toolCalls ?? []) {
-        let inputObj: Record<string, unknown> = {}
+        let inputObj: Record<string, unknown>
         try {
           inputObj = JSON.parse(tc.argumentsJson) as Record<string, unknown>
         } catch {
@@ -1395,5 +1428,6 @@ export async function callEmbed(params: {
     return { vectors, inputTokens: approxTokens }
   }
 
-  throw new Error(`Unsupported embedding provider: ${spec.provider}`)
+  const providerName: string = spec.provider
+  throw new Error(`Unsupported embedding provider: ${providerName}`)
 }

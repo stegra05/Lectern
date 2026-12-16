@@ -15,18 +15,6 @@ budgetCapUsd: 1.0
 perRunCapUsd: 0.5
 
 entries:
-  - name: smoke-arch-b
-    arch: arch-b
-    model: fake:default
-    roles:
-      embed: local:bow
-
-  - name: smoke-arch-c
-    arch: arch-c
-    model: fake:default
-    roles:
-      embed: local:bow
-
   - name: smoke-arch-d
     arch: arch-d
     model: fake:default

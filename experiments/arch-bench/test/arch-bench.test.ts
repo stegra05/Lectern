@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { runArchC } from '../src/archs/arch-c-agent-harness.ts'
 import { runArchD } from '../src/archs/arch-d-hybrid.ts'
 import { formatAggregatedScoreboardMarkdown, formatScoreboardMarkdown } from '../src/bench/b5-efficiency.ts'
 import { resolveArchConfig, runMatrix, type MatrixSpec } from '../src/bench/matrix.ts'
@@ -81,6 +80,18 @@ describe('arch-bench core utilities', () => {
     )
     expect(computeResponseCost('gemini-2.5-flash', 1_000_000, 0, 100_000, reg)).toBeCloseTo(
       0.3 + 0.25,
+      6,
+    )
+    expect(computeResponseCost('gemini-3.5-flash-lite', 1_000_000, 0, 100_000, reg)).toBeCloseTo(
+      0.3 + 0.25,
+      6,
+    )
+    expect(computeResponseCost('gemini-3.8-flash', 1_000_000, 0, 100_000, reg)).toBeCloseTo(
+      0.75 + 0.375,
+      6,
+    )
+    expect(computeResponseCost('gemini-4-hydrogen', 1_000_000, 0, 100_000, reg)).toBeCloseTo(
+      1.5 + 0.75,
       6,
     )
     expect(computeResponseCost('claude-sonnet-4-5', 1_000_000, 500_000, 100_000, reg)).toBeCloseTo(
@@ -228,6 +239,7 @@ describe('arch-bench core utilities', () => {
     const dir = await mkdtemp(join(tmpdir(), 'arch-bench-prov-'))
     try {
       const seenUrls: string[] = []
+      let sawGeminiThinkingLevel: unknown = null
       const fakeFetch: typeof fetch = async (input, init) => {
         const url = String(input)
         seenUrls.push(url)
@@ -245,10 +257,17 @@ describe('arch-bench core utilities', () => {
               { status: 200 },
             )
           }
+          const genCfg = body.generationConfig as { thinkingConfig?: { thinkingLevel?: string } } | undefined
+          sawGeminiThinkingLevel = genCfg?.thinkingConfig?.thinkingLevel ?? null
           return new Response(
             JSON.stringify({
               candidates: [{ content: { parts: [{ text: JSON.stringify({ answer: 'gemini-ok' }) }] } }],
-              usageMetadata: { promptTokenCount: 2000, cachedContentTokenCount: 0, candidatesTokenCount: 100 },
+              usageMetadata: {
+                promptTokenCount: 2000,
+                cachedContentTokenCount: 0,
+                candidatesTokenCount: 100,
+                thoughtsTokenCount: 40,
+              },
             }),
             { status: 200 },
           )
@@ -299,10 +318,12 @@ describe('arch-bench core utilities', () => {
       const img = { label: 's1', pngBase64: TINY_PNG_BASE64, detail: 'low' as const }
 
       const gRes = await llm.completeJson(
-        { model: 'gemini:gemini-2.5-flash', tag: 'g1', system: 'sys', prompt: 'hi', images: [img] },
+        { model: 'gemini:gemini-3.8-flash', tag: 'g1', system: 'sys', prompt: 'hi', effort: 'low', images: [img] },
         schema,
       )
       expect(gRes.answer).toBe('gemini-ok')
+      expect(sawGeminiThinkingLevel).toBe('low')
+      expect(llm.snapshotEffort().outputTokens).toBe(140)
 
       const cRes = await llm.completeJson(
         {
@@ -461,7 +482,7 @@ describe('arch-bench core utilities', () => {
           ? body.messages[1].content
           : JSON.stringify(body.messages[1]?.content ?? '')
 
-        let out: unknown = {}
+        let out: unknown
         if (sys.includes('extract studyable questions')) {
           out = {
             questions: [
@@ -643,31 +664,12 @@ describe('arch-bench core utilities', () => {
       expect(s2.refinedTurn2).toBe(1)
       expect(s2.inlineRejected).toBe(1)
       expect(s2.inlineRecovered).toBe(1)
-
-      // Test Arch C on fake:default provider-agnostic tools
-      const llmC = new MeteredLLM({
-        runId: 'e2e-c',
-        arch: 'arch-c',
-        ledgerPath: ledger,
-        defaultEmbedModel: 'local:bow',
-      })
-      const resC = await runArchC(course, 'good', llmC, {
-        initModel: 'fake:default',
-        agentModel: 'fake:default',
-        examModel: 'fake:default',
-        repairModel: 'fake:default',
-        gapModel: 'fake:default',
-        embedModel: 'local:bow',
-      })
-      expect(resC.cards.length).toBeGreaterThanOrEqual(4)
-      const cSummary = resC.artifacts.summary as { cleanFinishes: number; totalWorkers: number }
-      expect(cSummary.cleanFinishes).toBe(cSummary.totalWorkers)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }
   })
 
-  it('executes a full multi-arch Matrix with repeats: 2, B4-auto, automated B4 judge, and aggregated scoreboard', async () => {
+  it('executes a full multi-model Arch D Matrix with repeats: 2, B4-auto, automated B4 judge, and aggregated scoreboard', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'arch-bench-matrix-'))
     try {
       const course = await makeTempCourse(dir)
@@ -683,15 +685,18 @@ describe('arch-bench core utilities', () => {
         b4SampleSize: 10,
         entries: [
           {
-            name: 'hybrid-fake',
+            name: 'hybrid-fake-a',
             arch: 'arch-d',
             model: 'fake:default',
             roles: { embed: 'local:bow' },
           },
           {
-            name: 'harness-fake',
-            arch: 'arch-c',
-            config: resolveArchConfig('arch-c', { model: 'fake:default', roles: { embed: 'local:bow' } }),
+            name: 'hybrid-fake-b',
+            arch: 'arch-d',
+            config: {
+              ...resolveArchConfig('arch-d', { model: 'fake:default', roles: { embed: 'local:bow' } }),
+              budgetOverfill: 1.1,
+            },
           },
         ],
       }
@@ -707,8 +712,8 @@ describe('arch-bench core utilities', () => {
         expect(row.b4Judge?.sampled).toBe(row.cards)
       }
       const md = await readFile(res.scoreboardPath, 'utf8')
-      expect(md).toContain('hybrid-fake-good-r1')
-      expect(md).toContain('harness-fake-good-r2')
+      expect(md).toContain('hybrid-fake-a-good-r1')
+      expect(md).toContain('hybrid-fake-b-good-r2')
       expect(md).toContain('Aggregated Mean +- SD Across Repeats')
       expect(md).toContain('Highest B4 Precision')
     } finally {

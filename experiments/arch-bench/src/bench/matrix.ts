@@ -1,5 +1,5 @@
 /**
- * Declarative multi-architecture, multi-provider, cross-model benchmark matrix runner.
+ * Declarative multi-provider, cross-model benchmark matrix runner for Architecture D (arch-d-hybrid).
  * Supports YAML or JSON matrix specs, custom model drops, idempotent resume, and B1-B5 scoring.
  */
 
@@ -8,9 +8,6 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 import { parse as parseYaml } from 'yaml'
 import { z } from 'zod'
-import { runArchA, type ArchAConfig } from '../archs/arch-a-four-pass.ts'
-import { runArchB, type ArchBConfig } from '../archs/arch-b-evidence-synthesis.ts'
-import { runArchC, type ArchCConfig } from '../archs/arch-c-agent-harness.ts'
 import { runArchD, type ArchDConfig } from '../archs/arch-d-hybrid.ts'
 import { DATASETS, type DatasetId } from '../datasets.ts'
 import { exportRun } from '../export.ts'
@@ -28,7 +25,7 @@ import { loadRunScore, writeScoreboard, type RunScoreRow } from './b5-efficiency
 import { runPrecisionJudge, runRubricJudge } from './judge.ts'
 import { ensureEntBenchDir, ensureFigureRubric, prepareRubricBatches } from './rubrics.ts'
 
-export type ArchId = 'arch-a' | 'arch-b' | 'arch-c' | 'arch-d'
+export type ArchId = 'arch-d'
 export type BenchId = 'b1' | 'b1-test' | 'b2' | 'b3' | 'b4-auto' | 'b4'
 
 const RoleModelsSchema = z
@@ -45,7 +42,7 @@ const RoleModelsSchema = z
 
 export const MatrixEntrySchema = z.object({
   name: z.string().min(1),
-  arch: z.enum(['arch-a', 'arch-b', 'arch-c', 'arch-d']),
+  arch: z.literal('arch-d').default('arch-d'),
   model: z.string().optional(),
   roles: RoleModelsSchema,
   config: z.record(z.string(), z.unknown()).optional(),
@@ -92,86 +89,20 @@ export interface MatrixPlanRow {
   course: DatasetId
   goal: Goal
   repeat: number
-  resolvedConfig: Record<string, unknown>
+  resolvedConfig: ArchDConfig
   modelSummary: string
   modelChecks: ResolvedModelCheck[]
   missingEnv: string[]
 }
 
 export function resolveArchConfig(
-  arch: ArchId,
+  _arch: ArchId,
   input: { model?: string; roles?: RoleModels; config?: Record<string, unknown> },
-): Record<string, unknown> {
+): ArchDConfig {
   const m = input.model
   const r = input.roles ?? {}
-  const cfg = { ...(input.config ?? {}) }
+  const cfg: ArchDConfig = { ...(input.config as ArchDConfig | undefined) }
 
-  if (arch === 'arch-a') {
-    if (m) {
-      cfg.readerModel ??= m
-      cfg.graphModel ??= m
-      cfg.offSlideModel ??= m
-      cfg.writerModel ??= m
-      cfg.examModel ??= m
-      cfg.repairModel ??= m
-    }
-    if (r.index) {
-      cfg.readerModel = r.index
-      cfg.graphModel ??= r.index
-      cfg.examModel ??= r.index
-    }
-    if (r.map) cfg.graphModel = r.map
-    if (r.writer) {
-      cfg.writerModel = r.writer
-      cfg.offSlideModel ??= r.writer
-    }
-    if (r.repair) cfg.repairModel = r.repair
-    if (r.embed) cfg.embedModel = r.embed
-    return cfg
-  }
-
-  if (arch === 'arch-b') {
-    if (m) {
-      cfg.indexModel ??= m
-      cfg.mapModel ??= m
-      cfg.writerModel ??= m
-      cfg.examModel ??= m
-      cfg.repairModel ??= m
-    }
-    if (r.index) {
-      cfg.indexModel = r.index
-      cfg.examModel ??= r.index
-    }
-    if (r.map) cfg.mapModel = r.map
-    if (r.writer) cfg.writerModel = r.writer
-    if (r.repair) cfg.repairModel = r.repair
-    if (r.embed) cfg.embedModel = r.embed
-    return cfg
-  }
-
-  if (arch === 'arch-c') {
-    if (m) {
-      cfg.initModel ??= m
-      cfg.agentModel ??= m
-      cfg.examModel ??= m
-      cfg.repairModel ??= m
-      cfg.gapModel ??= m
-    }
-    if (r.index) {
-      cfg.initModel = r.index
-      cfg.examModel ??= r.index
-    }
-    if (r.writer) {
-      cfg.agentModel = r.writer
-      cfg.gapModel ??= r.writer
-    }
-    if (r.repair) cfg.repairModel = r.repair
-    if (r.gap) cfg.gapModel = r.gap
-    if (r.embed) cfg.embedModel = r.embed
-    return cfg
-  }
-
-  // arch-d
   if (m) {
     cfg.indexModel ??= m
     cfg.mapModel ??= m
@@ -197,10 +128,12 @@ export function resolveArchConfig(
   return cfg
 }
 
-export async function loadMatrixSpec(filePath: string): Promise<{ spec: MatrixSpec; registry: ModelRegistry }> {
+export async function loadMatrixSpec(
+  filePath: string,
+): Promise<{ spec: MatrixSpec; registry: ModelRegistry }> {
   const absPath = resolve(filePath)
   const raw = await readFile(absPath, 'utf8')
-  const parsedRaw = absPath.endsWith('.json') ? JSON.parse(raw) : parseYaml(raw)
+  const parsedRaw: unknown = absPath.endsWith('.json') ? JSON.parse(raw) : parseYaml(raw)
   const spec = MatrixSpecSchema.parse(parsedRaw)
 
   const registry = new ModelRegistry(spec.customModels ?? [])
@@ -211,48 +144,16 @@ export async function loadMatrixSpec(filePath: string): Promise<{ spec: MatrixSp
   return { spec, registry }
 }
 
-function defaultRolesFor(arch: ArchId, resolvedConfig: Record<string, unknown>): Record<string, string> {
-  if (arch === 'arch-a') {
-    const reader = String(resolvedConfig.readerModel ?? 'gpt-6-luna')
-    return {
-      reader,
-      graph: String(resolvedConfig.graphModel ?? reader),
-      writer: String(resolvedConfig.writerModel ?? 'gpt-6.1-terra'),
-      repair: String(resolvedConfig.repairModel ?? reader),
-      embed: String(resolvedConfig.embedModel ?? 'text-embedding-3-small'),
-    }
-  }
-  if (arch === 'arch-b') {
-    const index = String(resolvedConfig.indexModel ?? 'gpt-6-luna')
-    return {
-      index,
-      map: String(resolvedConfig.mapModel ?? 'gpt-6.1-terra'),
-      writer: String(resolvedConfig.writerModel ?? 'gpt-6.1-terra'),
-      repair: String(resolvedConfig.repairModel ?? index),
-      embed: String(resolvedConfig.embedModel ?? 'text-embedding-3-small'),
-    }
-  }
-  if (arch === 'arch-c') {
-    const init = String(resolvedConfig.initModel ?? 'gpt-6.1-terra')
-    const agent = String(resolvedConfig.agentModel ?? 'gpt-6.1-terra')
-    const defAux = init.startsWith('gpt-6') ? 'gpt-6-luna' : init
-    return {
-      init,
-      agent,
-      repair: String(resolvedConfig.repairModel ?? defAux),
-      gap: String(resolvedConfig.gapModel ?? agent),
-      embed: String(resolvedConfig.embedModel ?? 'text-embedding-3-small'),
-    }
-  }
-  const index = String(resolvedConfig.indexModel ?? 'gpt-6-luna')
-  const writer = String(resolvedConfig.writerModel ?? 'gpt-6.1-terra')
+function defaultRolesFor(resolvedConfig: ArchDConfig): Record<string, string> {
+  const index = resolvedConfig.indexModel ?? 'gpt-6-luna'
+  const writer = resolvedConfig.writerModel ?? 'gpt-6.1-terra'
   return {
     index,
-    map: String(resolvedConfig.mapModel ?? index),
+    map: resolvedConfig.mapModel ?? index,
     writer,
-    repair: String(resolvedConfig.repairModel ?? writer),
-    gap: String(resolvedConfig.gapModel ?? writer),
-    embed: String(resolvedConfig.embedModel ?? 'text-embedding-3-small'),
+    repair: resolvedConfig.repairModel ?? writer,
+    gap: resolvedConfig.gapModel ?? writer,
+    embed: resolvedConfig.embedModel ?? 'text-embedding-3-small',
   }
 }
 
@@ -260,7 +161,7 @@ export function planMatrix(spec: MatrixSpec, registry: ModelRegistry): MatrixPla
   const rows: MatrixPlanRow[] = []
   for (const entry of spec.entries) {
     const resolvedConfig = resolveArchConfig(entry.arch, entry)
-    const roleMap = defaultRolesFor(entry.arch, resolvedConfig)
+    const roleMap = defaultRolesFor(resolvedConfig)
     const modelChecks: ResolvedModelCheck[] = []
 
     for (const [role, modelId] of Object.entries(roleMap)) {
@@ -401,15 +302,7 @@ export async function runMatrix(
         fetchImpl: options.fetchImpl,
       })
 
-      const res =
-        item.entry.arch === 'arch-a'
-          ? await runArchA(course, item.goal, llm, item.resolvedConfig as ArchAConfig)
-          : item.entry.arch === 'arch-b'
-            ? await runArchB(course, item.goal, llm, item.resolvedConfig as ArchBConfig)
-            : item.entry.arch === 'arch-c'
-              ? await runArchC(course, item.goal, llm, item.resolvedConfig as ArchCConfig)
-              : await runArchD(course, item.goal, llm, item.resolvedConfig as ArchDConfig)
-
+      const res = await runArchD(course, item.goal, llm, item.resolvedConfig)
       await exportRun(runDir, res, course)
       totalRunCostUsd += res.effort.costUsd
     }
@@ -462,8 +355,9 @@ export async function runMatrix(
         continue
       }
 
-      // Skip benchmarks that don't match this course
-      if ((bench === 'b1' || bench === 'b1-test' || bench === 'b3') && item.course === 'gdb-core') continue
+      if ((bench === 'b1' || bench === 'b1-test' || bench === 'b3') && item.course === 'gdb-core') {
+        continue
+      }
       if (bench === 'b2' && item.course !== 'gdb-core') continue
 
       const rubricInfo =

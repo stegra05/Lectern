@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * Unified CLI for universal architecture builds, drop-in model mixes, matrix sweeps & B1-B5 benchmarks.
+ * Unified CLI for Architecture D (arch-d-hybrid), drop-in multi-provider model mixes,
+ * matrix sweeps, and B1-B5 benchmarks.
  *
  * Commands:
  *   models [--models-file <yaml|json>]
  *   prep <ent|ent-mini|gdb-core>
- *   build <arch-a|arch-b|arch-c|arch-d> <dataset> <run-name> [--goal top|good|pass] [--model <id>] [--models <role=id,...>] [--embed-model <id>] [--models-file <path>] [--config '<json>'] [--cap 5]
+ *   build arch-d <dataset> <run-name> [--goal top|good|pass] [--model <id>] [--models <role=id,...>] [--embed-model <id>] [--models-file <path>] [--config '<json>'] [--cap 5]
  *   init-rubrics
  *   batches <b1|b1-test|b2|b3|b4> <run-dir> [--size 20] [--sample 60]
  *   judge <b1|b1-test|b2|b3|b4> <run-dir> --judge-model <id> [--models-file <path>] [--size 20] [--sample 60] [--cap 3] [--force]
@@ -17,10 +18,7 @@
 
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
-import { runArchA, type ArchAConfig } from './archs/arch-a-four-pass.ts'
-import { runArchB, type ArchBConfig } from './archs/arch-b-evidence-synthesis.ts'
-import { runArchC, type ArchCConfig } from './archs/arch-c-agent-harness.ts'
-import { runArchD, type ArchDConfig } from './archs/arch-d-hybrid.ts'
+import { runArchD } from './archs/arch-d-hybrid.ts'
 import {
   preparePrecisionBatches,
   runAutomatedPrecision,
@@ -28,7 +26,7 @@ import {
 } from './bench/b4-precision.ts'
 import { loadRunScore, writeScoreboard } from './bench/b5-efficiency.ts'
 import { runPrecisionJudge, runRubricJudge } from './bench/judge.ts'
-import { loadMatrixSpec, planMatrix, resolveArchConfig, runMatrix, type ArchId } from './bench/matrix.ts'
+import { loadMatrixSpec, planMatrix, resolveArchConfig, runMatrix } from './bench/matrix.ts'
 import {
   ensureEntBenchDir,
   ensureFigureRubric,
@@ -91,11 +89,27 @@ async function resolveRubricTarget(bench: string): Promise<{ rubricPath: string;
   throw new Error(`Unknown benchmark: ${bench}`)
 }
 
+const VALID_ARCH_D_KEYS = new Set([
+  'indexModel',
+  'mapModel',
+  'writerModel',
+  'repairModel',
+  'gapModel',
+  'examModel',
+  'embedModel',
+  'writerEffort',
+  'maxSlidesPerDossier',
+  'enableSecondTurnRefinement',
+  'enableExamGapSweep',
+  'semanticDedupThreshold',
+  'budgetOverfill',
+])
+
 async function main() {
   if (cmd === 'ledger') {
     const total = await readLedgerTotal(DEFAULT_LEDGER_PATH)
     console.log(
-      `Cumulative OpenAI spend: $${total.toFixed(4)} / $${GLOBAL_CAP_USD.toFixed(2)} hard cap ($50.00 budget)`,
+      `Cumulative spend: $${total.toFixed(4)} / $${GLOBAL_CAP_USD.toFixed(2)} hard cap ($50.00 budget)`,
     )
     return
   }
@@ -116,7 +130,9 @@ async function main() {
       )
     }
     console.log('\nYou can also pass any model inline as <provider>:<apiModel>, e.g.:')
-    console.log('  gemini:gemini-2.5-flash, anthropic:claude-sonnet-4-5, openrouter:qwen/qwen-2.5-72b-instruct, ollama:qwen3:14b, fake:default')
+    console.log(
+      '  gemini:gemini-3.8-flash, gemini:gemini-4-hydrogen, anthropic:claude-sonnet-4-5, openrouter:qwen/qwen-2.5-72b-instruct, ollama:qwen3:14b, fake:default',
+    )
     return
   }
 
@@ -146,9 +162,10 @@ async function main() {
   if (cmd === 'build') {
     const [arch, datasetId, runName] = rest
     if (!arch || !datasetId || !runName || !(datasetId in DATASETS)) {
-      throw new Error(
-        'Usage: cli.ts build <arch-a|arch-b|arch-c|arch-d> <ent|ent-mini|gdb-core> <run-name>',
-      )
+      throw new Error('Usage: cli.ts build arch-d <ent|ent-mini|gdb-core> <run-name>')
+    }
+    if (arch !== 'arch-d') {
+      throw new Error(`Unsupported arch "${arch}". Only arch-d is active on main.`)
     }
     const goal = (values.goal ?? 'top') as Goal
     const registry = await makeRegistry()
@@ -156,76 +173,19 @@ async function main() {
     const roleModels = values.models ? parseRoleModelsFlag(values.models) : {}
     if (values['embed-model']) roleModels.embed = values['embed-model']
 
-    const validKeys: Record<string, Set<string>> = {
-      'arch-a': new Set([
-        'windowSize',
-        'readerModel',
-        'graphModel',
-        'offSlideModel',
-        'writerModel',
-        'examModel',
-        'repairModel',
-        'embedModel',
-        'writerEffort',
-        'enableVerifier',
-        'semanticDedupThreshold',
-      ]),
-      'arch-b': new Set([
-        'indexModel',
-        'mapModel',
-        'writerModel',
-        'examModel',
-        'repairModel',
-        'embedModel',
-        'writerEffort',
-        'semanticDedupThreshold',
-        'maxPngsPerConcept',
-      ]),
-      'arch-c': new Set([
-        'initModel',
-        'agentModel',
-        'examModel',
-        'repairModel',
-        'gapModel',
-        'embedModel',
-        'agentEffort',
-        'maxTurns',
-        'perLectureCapUsd',
-        'semanticDedupThreshold',
-        'keepImageTurns',
-        'maxSlidesPerWorker',
-        'enableExamGapSweep',
-      ]),
-      'arch-d': new Set([
-        'indexModel',
-        'mapModel',
-        'writerModel',
-        'repairModel',
-        'gapModel',
-        'examModel',
-        'embedModel',
-        'writerEffort',
-        'maxSlidesPerDossier',
-        'enableSecondTurnRefinement',
-        'enableExamGapSweep',
-        'semanticDedupThreshold',
-        'budgetOverfill',
-      ]),
+    for (const k of Object.keys(rawCfg)) {
+      if (!VALID_ARCH_D_KEYS.has(k)) {
+        throw new Error(
+          `Unknown config key "${k}" for arch-d. Allowed: ${[...VALID_ARCH_D_KEYS].join(', ')}`,
+        )
+      }
     }
 
-    const cfg = resolveArchConfig(arch as ArchId, {
+    const cfg = resolveArchConfig('arch-d', {
       model: values.model,
       roles: roleModels,
       config: rawCfg,
     })
-
-    const allowed = validKeys[arch]
-    if (!allowed) throw new Error(`Unknown arch: ${arch}`)
-    for (const k of Object.keys(cfg)) {
-      if (!allowed.has(k)) {
-        throw new Error(`Unknown config key "${k}" for ${arch}. Allowed: ${[...allowed].join(', ')}`)
-      }
-    }
 
     const defaultEmbed =
       typeof cfg.embedModel === 'string'
@@ -237,22 +197,14 @@ async function main() {
     const course = await prepCourse(DATASETS[datasetId as DatasetId])
     const llm = new MeteredLLM({
       runId: runName,
-      arch,
+      arch: 'arch-d',
       runCapUsd,
       registry,
       defaultEmbedModel: defaultEmbed,
     })
-    console.log(`Building ${runName} (${arch} on ${datasetId}, goal=${goal}, config=${JSON.stringify(cfg)})...`)
+    console.log(`Building ${runName} (arch-d on ${datasetId}, goal=${goal}, config=${JSON.stringify(cfg)})...`)
 
-    const result =
-      arch === 'arch-a'
-        ? await runArchA(course, goal, llm, cfg as ArchAConfig)
-        : arch === 'arch-b'
-          ? await runArchB(course, goal, llm, cfg as ArchBConfig)
-          : arch === 'arch-c'
-            ? await runArchC(course, goal, llm, cfg as ArchCConfig)
-            : await runArchD(course, goal, llm, cfg as ArchDConfig)
-
+    const result = await runArchD(course, goal, llm, cfg)
     const outDir = join(MAIN_EVAL_ROOT, 'runs', runName)
     await exportRun(outDir, result, course)
     console.log(
@@ -377,7 +329,9 @@ async function main() {
     const { spec, registry } = await loadMatrixSpec(specPath)
     if (values['dry-run']) {
       const plan = planMatrix(spec, registry)
-      console.log(`Matrix "${spec.name}" dry-run (${plan.length} runs, courses=${spec.courses.join(',')}, goals=${spec.goals.join(',')}, repeats=${spec.repeats}, judge=${spec.judgeModel ?? 'none'}):`)
+      console.log(
+        `Matrix "${spec.name}" dry-run (${plan.length} runs, courses=${spec.courses.join(',')}, goals=${spec.goals.join(',')}, repeats=${spec.repeats}, judge=${spec.judgeModel ?? 'none'}):`,
+      )
       console.log('| Run Label | Arch | Course | Goal | Models | Missing Env Keys |')
       console.log('| --- | --- | --- | --- | --- | --- |')
       for (const row of plan) {
