@@ -30,6 +30,43 @@ importers:
         specifier: ^8.63.0
         version: 8.63.0(eslint@10.6.0(jiti@2.7.0))(typescript@5.8.3)
 
+  experiments/arch-bench:
+    dependencies:
+      '@lectern/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@napi-rs/canvas':
+        specifier: ^1.0.2
+        version: 1.0.2
+      minisearch:
+        specifier: ^7.2.0
+        version: 7.2.0
+      openai:
+        specifier: ^7.38.0
+        version: 7.38.0(undici@8.13.1)(ws@8.23.1)(zod@4.6.7)
+      p-queue:
+        specifier: 10.0.0
+        version: 10.0.0
+      pdfjs-dist:
+        specifier: ^6.1.200
+        version: 6.1.200
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
+      zod:
+        specifier: ^4.4.3
+        version: 4.6.7
+    devDependencies:
+      '@types/node':
+        specifier: ^26.0.1
+        version: 26.0.1
+      typescript:
+        specifier: ~5.8.3
+        version: 5.8.3
+      vitest:
+        specifier: ^3.2.0
+        version: 3.2.6(@types/debug@4.1.13)(@types/node@26.0.1)(jiti@2.7.0)(lightningcss@1.32.0)(yaml@2.9.1)
+
   packages/app:
     dependencies:
       '@napi-rs/canvas':
@@ -5336,6 +5373,12 @@ snapshots:
       undici: 7.30.2
       ws: 8.23.1
       zod: 4.4.3
+
+  openai@7.38.0(undici@8.13.1)(ws@8.23.1)(zod@4.6.7):
+    optionalDependencies:
+      undici: 8.13.1
+      ws: 8.23.1
+      zod: 4.6.7
 
   optionator@0.9.4:
     dependencies:

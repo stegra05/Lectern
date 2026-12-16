@@ -1,5 +1,6 @@
 packages:
   - packages/*
+  - experiments/*
 allowBuilds:
   electron: true
   # Squirrel.Windows only; the Windows installer is NSIS.
