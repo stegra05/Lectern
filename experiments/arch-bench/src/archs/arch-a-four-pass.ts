@@ -10,7 +10,7 @@
 
 import { z } from 'zod'
 import { ask, cardInput, questionInput } from '../../../../packages/engine/src/decide.ts'
-import { cosineSimilarity, type GptModel, type ImageInput, type MeteredLLM } from '../llm.ts'
+import { cosineSimilarity, type ImageInput, type MeteredLLM } from '../llm.ts'
 import { readPngBase64 } from '../prep.ts'
 import {
   CardOutputSchema,
@@ -31,10 +31,13 @@ import {
 
 export interface ArchAConfig {
   windowSize?: number
-  readerModel?: GptModel
-  graphModel?: GptModel
-  offSlideModel?: GptModel
-  writerModel?: GptModel
+  readerModel?: string
+  graphModel?: string
+  offSlideModel?: string
+  writerModel?: string
+  examModel?: string
+  repairModel?: string
+  embedModel?: string
   writerEffort?: 'none' | 'low' | 'medium'
   enableVerifier?: boolean
   semanticDedupThreshold?: number
@@ -167,10 +170,13 @@ export async function runArchA(
 ): Promise<ArchResult> {
   const config = {
     windowSize: rawConfig.windowSize ?? 5,
-    readerModel: rawConfig.readerModel ?? ('gpt-6-luna' as GptModel),
-    graphModel: rawConfig.graphModel ?? ('gpt-6-luna' as GptModel),
-    offSlideModel: rawConfig.offSlideModel ?? ('gpt-6.1-terra' as GptModel),
-    writerModel: rawConfig.writerModel ?? ('gpt-6.1-terra' as GptModel),
+    readerModel: rawConfig.readerModel ?? 'gpt-6-luna',
+    graphModel: rawConfig.graphModel ?? 'gpt-6-luna',
+    offSlideModel: rawConfig.offSlideModel ?? 'gpt-6.1-terra',
+    writerModel: rawConfig.writerModel ?? 'gpt-6.1-terra',
+    examModel: rawConfig.examModel ?? rawConfig.readerModel ?? 'gpt-6-luna',
+    repairModel: rawConfig.repairModel ?? rawConfig.readerModel ?? 'gpt-6-luna',
+    embedModel: rawConfig.embedModel,
     writerEffort: rawConfig.writerEffort ?? ('low' as const),
     enableVerifier: rawConfig.enableVerifier ?? true,
     semanticDedupThreshold: rawConfig.semanticDedupThreshold ?? 0.89,
@@ -188,7 +194,7 @@ export async function runArchA(
   // === PASS 1A + 1B in parallel ===
   const examPromise: Promise<ExtractedExamQuestion[]> =
     course.exams.length > 0
-      ? extractExamQuestions(course.exams, llm, config.readerModel)
+      ? extractExamQuestions(course.exams, llm, config.examModel)
       : Promise.resolve([])
 
   const skippedSlides: { lecture: number; slide: number; reason: string }[] = []
@@ -273,7 +279,7 @@ export async function runArchA(
   // === PASS 2A: Embed all facts + standalone exam questions ===
   const factTexts = rawFacts.map((f) => `${f.concept}: ${f.fact}`)
   const examTexts = standaloneExamQs.map((q) => q.text)
-  const allVecs = await llm.embed([...factTexts, ...examTexts], 'a-p2-embed')
+  const allVecs = await llm.embed([...factTexts, ...examTexts], 'a-p2-embed', config.embedModel)
   const factVecs = allVecs.slice(0, rawFacts.length)
   const examVecs = allVecs.slice(rawFacts.length)
 
@@ -680,7 +686,8 @@ export async function runArchA(
     course,
     lectureTitles,
     llm,
-    repairModel: config.readerModel,
+    repairModel: config.repairModel,
+    embedModel: config.embedModel,
     semanticDedupThreshold: config.semanticDedupThreshold,
   })
 

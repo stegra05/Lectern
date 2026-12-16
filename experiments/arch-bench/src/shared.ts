@@ -4,7 +4,6 @@ import { z } from 'zod'
 import { LIMITS, ROLES, ROLE_SPECS } from '../../../packages/engine/src/cards/roles.ts'
 import {
   cosineSimilarity,
-  type GptModel,
   type ImageInput,
   type MeteredLLM,
 } from './llm.ts'
@@ -61,7 +60,7 @@ const ExamExtractSchema = z.object({
 export async function extractExamQuestions(
   exams: PreppedExam[],
   llm: MeteredLLM,
-  model: GptModel = 'gpt-6-luna',
+  model = 'gpt-6-luna',
 ): Promise<ExtractedExamQuestion[]> {
   const perPaper = await Promise.all(
     exams.map(async (exam) => {
@@ -125,7 +124,8 @@ export async function gateAndRepairCards(params: {
   course: PreppedCourse
   lectureTitles: Record<number, string>
   llm: MeteredLLM
-  repairModel: GptModel
+  repairModel: string
+  embedModel?: string
   semanticDedupThreshold?: number
   maxRepairs?: number
 }): Promise<{
@@ -245,6 +245,7 @@ export async function gateAndRepairCards(params: {
     const vectors = await llm.embed(
       kept.map((c) => `${c.concept}: ${c.question} => ${c.answer}`),
       'dedup-cards',
+      params.embedModel,
     )
     // Prioritize exam cards, then richer answers
     const order = kept

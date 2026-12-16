@@ -9,7 +9,7 @@
 
 import { z } from 'zod'
 import { conceptId } from '../../../../packages/engine/src/cards/model.ts'
-import { cosineSimilarity, type GptModel, type ImageInput, type MeteredLLM } from '../llm.ts'
+import { cosineSimilarity, type ImageInput, type MeteredLLM } from '../llm.ts'
 import { readPngBase64 } from '../prep.ts'
 import {
   CardOutputSchema,
@@ -29,9 +29,12 @@ import {
 } from '../types.ts'
 
 export interface ArchBConfig {
-  indexModel?: GptModel
-  mapModel?: GptModel
-  writerModel?: GptModel
+  indexModel?: string
+  mapModel?: string
+  writerModel?: string
+  examModel?: string
+  repairModel?: string
+  embedModel?: string
   writerEffort?: 'none' | 'low' | 'medium'
   semanticDedupThreshold?: number
   maxPngsPerConcept?: number
@@ -89,9 +92,12 @@ export async function runArchB(
   rawConfig: ArchBConfig = {},
 ): Promise<ArchResult> {
   const config = {
-    indexModel: rawConfig.indexModel ?? ('gpt-6-luna' as GptModel),
-    mapModel: rawConfig.mapModel ?? ('gpt-6.1-terra' as GptModel),
-    writerModel: rawConfig.writerModel ?? ('gpt-6.1-terra' as GptModel),
+    indexModel: rawConfig.indexModel ?? 'gpt-6-luna',
+    mapModel: rawConfig.mapModel ?? 'gpt-6.1-terra',
+    writerModel: rawConfig.writerModel ?? 'gpt-6.1-terra',
+    examModel: rawConfig.examModel ?? rawConfig.indexModel ?? 'gpt-6-luna',
+    repairModel: rawConfig.repairModel ?? rawConfig.indexModel ?? 'gpt-6-luna',
+    embedModel: rawConfig.embedModel,
     writerEffort: rawConfig.writerEffort ?? ('low' as const),
     semanticDedupThreshold: rawConfig.semanticDedupThreshold ?? 0.89,
     maxPngsPerConcept: rawConfig.maxPngsPerConcept ?? 10,
@@ -105,7 +111,7 @@ export async function runArchB(
   // === PASS 1A + 1B in parallel: Lecture Concept Index + Multimodal Exam Extraction ===
   const examPromise: Promise<ExtractedExamQuestion[]> =
     course.exams.length > 0
-      ? extractExamQuestions(course.exams, llm, config.indexModel)
+      ? extractExamQuestions(course.exams, llm, config.examModel)
       : Promise.resolve([])
 
   const lectureTitles: Record<number, string> = {}
@@ -227,6 +233,7 @@ export async function runArchB(
     const examVecs = await llm.embed(
       standaloneExamQs.map((q) => q.text),
       'b-p1-embed-exams',
+      config.embedModel,
     )
     const conceptTexts = concepts.map((c) => {
       const lec = course.lectures.find((l) => l.number === c.lecture)!
@@ -236,7 +243,7 @@ export async function runArchB(
         .slice(0, 450)
       return `L${c.lecture} ${c.name}: ${c.summary} ${snippet}`
     })
-    const conceptVecs = await llm.embed(conceptTexts, 'b-p1-embed-concepts')
+    const conceptVecs = await llm.embed(conceptTexts, 'b-p1-embed-concepts', config.embedModel)
 
     const examClusters = clusterByCosine(examVecs, 0.85)
     const families = examClusters.map((idxs, idx) => {
@@ -283,7 +290,7 @@ export async function runArchB(
 
         const res = await llm.completeJson(
           {
-            model: config.indexModel,
+            model: config.mapModel,
             tag: `b-p1-exammap:b${bIdx}`,
             effort: 'low',
             system: [
@@ -502,7 +509,8 @@ export async function runArchB(
     course,
     lectureTitles,
     llm,
-    repairModel: config.indexModel,
+    repairModel: config.repairModel,
+    embedModel: config.embedModel,
     semanticDedupThreshold: config.semanticDedupThreshold,
   })
 

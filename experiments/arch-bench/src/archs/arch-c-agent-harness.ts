@@ -6,10 +6,16 @@
  * Step 3: Final cross-lecture semantic dedup.
  */
 
-import type OpenAI from 'openai'
 import { z } from 'zod'
 import { ROLES } from '../../../../packages/engine/src/cards/roles.ts'
-import { cosineSimilarity, type GptModel, type MeteredLLM } from '../llm.ts'
+import {
+  cosineSimilarity,
+  type ImageInput,
+  type MeteredLLM,
+  type UnifiedMessage,
+  type UnifiedToolCall,
+  type UnifiedToolSpec,
+} from '../llm.ts'
 import { readPngBase64 } from '../prep.ts'
 import {
   CardOutputSchema,
@@ -33,8 +39,12 @@ import {
 import { checkCard } from '../validate.ts'
 
 export interface ArchCConfig {
-  initModel?: GptModel
-  agentModel?: GptModel
+  initModel?: string
+  agentModel?: string
+  examModel?: string
+  repairModel?: string
+  gapModel?: string
+  embedModel?: string
   agentEffort?: 'none' | 'low' | 'medium'
   maxTurns?: number
   perLectureCapUsd?: number
@@ -85,13 +95,11 @@ const CARD_ITEM_SCHEMA = {
   },
 }
 
-const TOOLS: OpenAI.Responses.Tool[] = [
+const TOOLS: UnifiedToolSpec[] = [
   {
-    type: 'function',
     name: 'read_slides',
     description:
       'Read up to 8 slides from this lecture. Set include_images=true to inspect slide PNGs (always use true for slides with diagrams, figures, tables, formulas, or low text).',
-    strict: true,
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -103,11 +111,9 @@ const TOOLS: OpenAI.Responses.Tool[] = [
     },
   },
   {
-    type: 'function',
     name: 'search_exams',
     description:
       'Search standalone past exam questions across the course by keyword (or pass empty string "" to list all exam questions assigned to this lecture).',
-    strict: true,
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -116,11 +122,9 @@ const TOOLS: OpenAI.Responses.Tool[] = [
     },
   },
   {
-    type: 'function',
     name: 'search_deck',
     description:
       'Search flashcards already written across the course to avoid cross-lecture duplicates.',
-    strict: true,
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -129,11 +133,9 @@ const TOOLS: OpenAI.Responses.Tool[] = [
     },
   },
   {
-    type: 'function',
     name: 'upsert_cards',
     description:
       'Validate and save a batch of flashcards (recommended 5-15 cards per call). Valid cards are saved immediately; invalid cards return exact validator problems to fix.',
-    strict: true,
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -144,11 +146,9 @@ const TOOLS: OpenAI.Responses.Tool[] = [
     },
   },
   {
-    type: 'function',
     name: 'mark_left_out',
     description:
       'Mark slide numbers that teach no exam-testable subject matter (title, agenda, logistics, grading, reading list, empty recap).',
-    strict: true,
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -160,11 +160,9 @@ const TOOLS: OpenAI.Responses.Tool[] = [
     },
   },
   {
-    type: 'function',
     name: 'finish_lecture',
     description:
       'Complete this lecture. Refuses unless every slide 1..N is covered by >=1 card or marked left_out, and card count reaches at least 80% of target.',
-    strict: true,
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -185,9 +183,16 @@ export async function runArchC(
   llm: MeteredLLM,
   rawConfig: ArchCConfig = {},
 ): Promise<ArchResult> {
+  const initModel = rawConfig.initModel ?? 'gpt-6.1-terra'
+  const agentModel = rawConfig.agentModel ?? 'gpt-6.1-terra'
+  const defaultAux = initModel.startsWith('gpt-6') ? 'gpt-6-luna' : initModel
   const config = {
-    initModel: rawConfig.initModel ?? ('gpt-6.1-terra' as GptModel),
-    agentModel: rawConfig.agentModel ?? ('gpt-6.1-terra' as GptModel),
+    initModel,
+    agentModel,
+    examModel: rawConfig.examModel ?? defaultAux,
+    repairModel: rawConfig.repairModel ?? defaultAux,
+    gapModel: rawConfig.gapModel ?? agentModel,
+    embedModel: rawConfig.embedModel,
     agentEffort: rawConfig.agentEffort ?? ('low' as const),
     maxTurns: rawConfig.maxTurns ?? 24,
     perLectureCapUsd: rawConfig.perLectureCapUsd ?? 1.25,
@@ -206,7 +211,7 @@ export async function runArchC(
 
   // === STEP 1: Extract Exams + Course Initializer ===
   const allExamQs: ExtractedExamQuestion[] =
-    course.exams.length > 0 ? await extractExamQuestions(course.exams, llm, 'gpt-6-luna') : []
+    course.exams.length > 0 ? await extractExamQuestions(course.exams, llm, config.examModel) : []
   const standaloneExamQs = allExamQs.filter((q) => q.standalone)
   const qById = new Map(standaloneExamQs.map((q) => [q.id, q]))
 
@@ -269,10 +274,11 @@ export async function runArchC(
         (l) => `L${l.number} ${lectureTitles[l.number]}: ${lectureOutline(l.slides, 120).slice(0, 2500)}`,
       )
       const [lecVecs, examVecs] = await Promise.all([
-        llm.embed(lecDocs, 'c-init-embed-lecs'),
+        llm.embed(lecDocs, 'c-init-embed-lecs', config.embedModel),
         llm.embed(
           standaloneExamQs.map((q) => q.text),
           'c-init-embed-exams',
+          config.embedModel,
         ),
       ])
       for (let qi = 0; qi < standaloneExamQs.length; qi++) {
@@ -403,23 +409,18 @@ export async function runArchC(
     ].join('\n')
 
     const initialOutline = lectureOutline(sectionSlides, 140)
-    const history: OpenAI.Responses.ResponseInput = [
+    const history: UnifiedMessage[] = [
       {
         role: 'user',
-        content: [
-          {
-            type: 'input_text',
-            text: [
-              `Begin Lecture ${lec.number}: "${title}", assigned slides ${sectionLabel} (${sectionSlides.length} slides). Target cards: ${target} (acceptable band: ${Math.floor(target * 0.85)}..${Math.ceil(target * 1.15)}).`,
-              `Assigned past exam questions for Lecture ${lec.number}: ${lecExams.length} (call search_exams("") to read them).`,
-              '',
-              'Compact outline of your assigned slides (call read_slides to inspect full text + visuals before writing):',
-              initialOutline,
-              '',
-              meterLine(config.maxTurns),
-            ].join('\n'),
-          },
-        ],
+        text: [
+          `Begin Lecture ${lec.number}: "${title}", assigned slides ${sectionLabel} (${sectionSlides.length} slides). Target cards: ${target} (acceptable band: ${Math.floor(target * 0.85)}..${Math.ceil(target * 1.15)}).`,
+          `Assigned past exam questions for Lecture ${lec.number}: ${lecExams.length} (call search_exams("") to read them).`,
+          '',
+          'Compact outline of your assigned slides (call read_slides to inspect full text + visuals before writing):',
+          initialOutline,
+          '',
+          meterLine(config.maxTurns),
+        ].join('\n'),
       },
     ]
 
@@ -435,38 +436,35 @@ export async function runArchC(
       // Prune stale base64 images older than keepImageTurns to protect token budget & prevent context rot
       while (imageMessageIndices.length > config.keepImageTurns) {
         const oldIdx = imageMessageIndices.shift()!
-        const msg = history[oldIdx] as { role?: string; content?: unknown } | undefined
-        if (msg && Array.isArray(msg.content)) {
-          msg.content = [
-            {
-              type: 'input_text',
-              text: '[Earlier slide images pruned from context to preserve budget; call read_slides again if you need to re-inspect them.]',
-            },
-          ]
+        const msg = history[oldIdx]
+        if (msg && msg.role === 'user') {
+          history[oldIdx] = {
+            role: 'user',
+            text: '[Earlier slide images pruned from context to preserve budget; call read_slides again if you need to re-inspect them.]',
+          }
         }
       }
 
       if (workerSpentUsd >= config.perLectureCapUsd) break
 
-      const { response, costUsd } = await llm.completeTools({
+      const turnRes = await llm.completeTools({
         model: config.agentModel,
         tag: `c-agent:L${lec.number}[${sectionLabel}]t${turns}`,
         system,
-        input: history,
+        messages: history,
         tools: TOOLS,
         effort: config.agentEffort,
         parallelToolCalls: true,
       })
-      workerSpentUsd += costUsd
+      workerSpentUsd += turnRes.costUsd
 
-      const calls: OpenAI.Responses.ResponseFunctionToolCall[] = []
-      for (const item of response.output) {
-        if (item.type === 'function_call') {
-          history.push(item)
-          calls.push(item)
-        } else if (item.type === 'message') {
-          history.push(item)
-        }
+      const calls: UnifiedToolCall[] = turnRes.toolCalls
+      if (turnRes.text || calls.length > 0) {
+        history.push({
+          role: 'assistant',
+          ...(turnRes.text ? { text: turnRes.text } : {}),
+          ...(calls.length > 0 ? { toolCalls: calls } : {}),
+        })
       }
 
       if (calls.length === 0) {
@@ -478,17 +476,17 @@ export async function runArchC(
         }
         history.push({
           role: 'user',
-          content: `You stopped without calling finish_lecture. ${meterLine(turnsLeft)}. Continue calling tools or call finish_lecture.`,
+          text: `You stopped without calling finish_lecture. ${meterLine(turnsLeft)}. Continue calling tools or call finish_lecture.`,
         })
         continue
       }
 
-      const pendingImages: OpenAI.Responses.ResponseInputContent[] = []
+      const pendingImages: ImageInput[] = []
 
       for (const call of calls) {
         let args: Record<string, unknown> = {}
         try {
-          args = JSON.parse(call.arguments) as Record<string, unknown>
+          args = JSON.parse(call.argumentsJson) as Record<string, unknown>
         } catch {
           args = {}
         }
@@ -504,10 +502,9 @@ export async function runArchC(
           for (const p of pages) {
             const s = lec.slides[p - 1]!
             lines.push(`[Slide ${s.slide}] ${s.text || '(no text - see attached image)'}`)
-            pendingImages.push({ type: 'input_text', text: `Picture of Lecture ${lec.number} Slide ${s.slide}:` })
             pendingImages.push({
-              type: 'input_image',
-              image_url: `data:image/png;base64,${await readPngBase64(s.pngPath)}`,
+              label: `Picture of Lecture ${lec.number} Slide ${s.slide}:`,
+              pngBase64: await readPngBase64(s.pngPath),
               detail: 'auto',
             })
           }
@@ -615,9 +612,10 @@ export async function runArchC(
         }
 
         history.push({
-          type: 'function_call_output',
-          call_id: call.call_id,
-          output: outputText,
+          role: 'tool_result',
+          toolCallId: call.id,
+          toolName: call.name,
+          content: outputText,
         })
       }
 
@@ -625,7 +623,8 @@ export async function runArchC(
         imageMessageIndices.push(history.length)
         history.push({
           role: 'user',
-          content: pendingImages,
+          text: 'Inspect the attached slide PNG images carefully before calling upsert_cards.',
+          images: pendingImages,
         })
       }
 
@@ -656,10 +655,12 @@ export async function runArchC(
       llm.embed(
         sharedSaved.map((c) => `${c.question} => ${c.answer}`),
         'c-gap-embed-cards',
+        config.embedModel,
       ),
       llm.embed(
         standaloneExamQs.map((q) => q.text),
         'c-gap-embed-exams',
+        config.embedModel,
       ),
     ])
 
@@ -694,7 +695,7 @@ export async function runArchC(
 
       const res = await llm.completeJson(
         {
-          model: config.agentModel,
+          model: config.gapModel,
           tag: 'c-gap-sweep',
           effort: 'low',
           system: [
@@ -743,7 +744,8 @@ export async function runArchC(
     course,
     lectureTitles,
     llm,
-    repairModel: 'gpt-6-luna',
+    repairModel: config.repairModel,
+    embedModel: config.embedModel,
     semanticDedupThreshold: config.semanticDedupThreshold,
     maxRepairs: 25,
   })

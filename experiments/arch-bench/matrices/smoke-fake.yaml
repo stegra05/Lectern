@@ -1,0 +1,34 @@
+name: smoke-fake
+outputDir: /tmp/arch-bench-smoke
+courses:
+  - ent-mini
+goals:
+  - good
+repeats: 1
+benchmarks:
+  - b4-auto
+  - b4
+judgeModel: fake:default
+judgeBatchSize: 20
+b4SampleSize: 30
+budgetCapUsd: 1.0
+perRunCapUsd: 0.5
+
+entries:
+  - name: smoke-arch-b
+    arch: arch-b
+    model: fake:default
+    roles:
+      embed: local:bow
+
+  - name: smoke-arch-c
+    arch: arch-c
+    model: fake:default
+    roles:
+      embed: local:bow
+
+  - name: smoke-arch-d
+    arch: arch-d
+    model: fake:default
+    roles:
+      embed: local:bow

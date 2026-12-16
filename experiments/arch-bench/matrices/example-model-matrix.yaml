@@ -1,0 +1,58 @@
+name: example-model-matrix
+courses:
+  - ent
+goals:
+  - top
+repeats: 2
+benchmarks:
+  - b1
+  - b1-test
+  - b3
+  - b4-auto
+  - b4
+judgeModel: gemini:gemini-2.5-flash
+judgeBatchSize: 20
+b4SampleSize: 60
+budgetCapUsd: 20.0
+perRunCapUsd: 3.0
+
+# Optional inline custom models (OpenRouter, Ollama, vLLM, or custom endpoints):
+# customModels:
+#   - id: qwen3-235b
+#     provider: openrouter
+#     apiModel: qwen/qwen3-235b-a22b
+#     price: { input: 0.2, cachedInput: 0.05, output: 0.6 }
+#     supportsVision: false
+
+entries:
+  - name: arch-d-openai-combo
+    arch: arch-d
+    roles:
+      index: gpt-6-luna
+      writer: gpt-6.1-terra
+      gap: gpt-6.1-terra
+
+  - name: arch-d-gemini-combo
+    arch: arch-d
+    roles:
+      index: gemini:gemini-2.5-flash-lite
+      writer: gemini:gemini-2.5-flash
+      embed: gemini:gemini-embedding-001
+
+  - name: arch-d-cross-provider
+    arch: arch-d
+    roles:
+      index: gemini:gemini-2.5-flash-lite
+      writer: anthropic:claude-sonnet-4-5
+      repair: gpt-6-luna
+
+  - name: arch-b-openai-ref
+    arch: arch-b
+    roles:
+      index: gpt-6-luna
+      map: gpt-6.1-terra
+      writer: gpt-6.1-terra
+
+  - name: arch-c-luna-cheap
+    arch: arch-c
+    model: gpt-6-luna
